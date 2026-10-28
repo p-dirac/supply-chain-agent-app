@@ -13,3 +13,6 @@ frontend/dist/
 # OS
 .DS_Store
 Thumbs.db
+
+# specials
+to-zip-omit-this.ps1
