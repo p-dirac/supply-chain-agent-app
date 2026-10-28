@@ -1,0 +1,101 @@
+import { useEffect, useState } from "react";
+import { api } from "../api/client.js";
+
+export default function DashboardPage() {
+  const [kpis, setKpis] = useState(null);
+  const [runs, setRuns] = useState([]);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  function load() {
+    setError(null);
+    Promise.all([api.getKpis(), api.listRuns()])
+      .then(([k, r]) => {
+        setKpis(k);
+        setRuns(r.slice(0, 5));
+      })
+      .catch((e) => setError(e.message));
+  }
+
+  return (
+    <div>
+      <h1>Dashboard</h1>
+      <p className="page-subtitle">Live snapshot of inventory, procurement, and shipping health.</p>
+      {error && <div className="error-banner">{error}</div>}
+
+      {kpis && (
+        <div className="kpi-grid">
+          <Kpi label="Total SKUs" value={kpis.total_skus} />
+          <Kpi label="Low stock items" value={kpis.low_stock_count} tone={kpis.low_stock_count > 0 ? "warn" : "ok"} />
+          <Kpi label="Open purchase orders" value={kpis.open_purchase_orders} />
+          <Kpi label="Pending approvals" value={kpis.pending_approvals} tone={kpis.pending_approvals > 0 ? "warn" : "ok"} />
+          <Kpi label="Shipments in transit" value={kpis.shipments_in_transit} />
+          <Kpi label="Shipments delayed" value={kpis.shipments_delayed} tone={kpis.shipments_delayed > 0 ? "bad" : "ok"} />
+          <Kpi label="Inventory value" value={`$${kpis.inventory_value.toLocaleString()}`} />
+        </div>
+      )}
+
+      <div className="panel">
+        <div className="flex-row">
+          <h2>Recent agent runs</h2>
+          <button className="secondary" onClick={load}>Refresh</button>
+        </div>
+        {runs.length === 0 ? (
+          <div className="empty-state">No agent runs yet — trigger one from the Agent Workflow page.</div>
+        ) : (
+          <table>
+            <thead>
+              <tr><th>Run</th><th>Trigger</th><th>Status</th><th>Started</th></tr>
+            </thead>
+            <tbody>
+              {runs.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.id}</td>
+                  <td>{r.trigger}</td>
+                  <td><StatusBadge status={r.status} /></td>
+                  <td>{new Date(r.started_at).toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Kpi({ label, value, tone }) {
+  return (
+    <div className="kpi-card">
+      <div className="kpi-value" style={{ color: tone === "bad" ? "var(--bad)" : tone === "warn" ? "var(--warn)" : undefined }}>
+        {value}
+      </div>
+      <div className="kpi-label">{label}</div>
+    </div>
+  );
+}
+
+export function StatusBadge({ status }) {
+  const map = {
+    running: "badge-neutral",
+    waiting_approval: "badge-warn",
+    completed: "badge-ok",
+    failed: "badge-bad",
+    draft: "badge-neutral",
+    pending_approval: "badge-warn",
+    approved: "badge-ok",
+    rejected: "badge-bad",
+    sent: "badge-neutral",
+    received: "badge-ok",
+    cancelled: "badge-bad",
+    pending: "badge-neutral",
+    in_transit: "badge-neutral",
+    delayed: "badge-bad",
+    delivered: "badge-ok",
+    exception: "badge-bad",
+  };
+  return <span className={`badge ${map[status] || "badge-neutral"}`}>{status.replace(/_/g, " ")}</span>;
+}
