@@ -9,7 +9,6 @@ from app.schemas.schemas import DemandForecastOut, DemandRecordOut
 
 router = APIRouter(prefix="/api/forecasting", tags=["forecasting"])
 
-
 @router.get("/forecasts", response_model=list[DemandForecastOut])
 def list_forecasts(product_id: str | None = None, db: Session = Depends(get_db)):
     q = db.query(DemandForecast).options(joinedload(DemandForecast.product)).order_by(DemandForecast.created_at.desc())
