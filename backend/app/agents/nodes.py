@@ -29,9 +29,10 @@ settings = get_settings()
 
 def forecasting_node(state: GraphState) -> GraphState:
     run_id = state["run_id"]
+    target_product_id = state.get("target_product_id")
     db = SessionLocal()
     try:
-        low_stock = db_tools.find_low_stock_items(db)
+        low_stock = db_tools.find_low_stock_items(db, product_id=target_product_id)
         db_tools.log_message(
             db, run_id, "forecasting",
             f"Scanned inventory: {len(low_stock)} item(s) at or below reorder point.",
@@ -148,7 +149,7 @@ def supplier_scoring_node(state: GraphState) -> GraphState:
 
     db = SessionLocal()
     try:
-        assignments: dict[str, dict] = {}
+        assignments: dict[int, dict] = {}
         unsourced = []
 
         for item in low_stock:
@@ -225,6 +226,17 @@ def supplier_scoring_node(state: GraphState) -> GraphState:
 
         db_tools.log_message(db, run_id, "supplier_scoring", summary)
 
+        if len(assignments) == 1:
+            # Scoped (single-product) runs resolve to exactly one vendor —
+            # cache it on the run row so the Runs list can show it directly
+            # without joining through purchase orders.
+            from app.models import AgentRun
+            only_assignment = next(iter(assignments.values()))
+            run = db.query(AgentRun).get(run_id)
+            if run:
+                run.vendor_name = only_assignment["vendor_name"]
+                db.commit()
+
         return {"vendor_assignments": assignments}
     finally:
         db.close()
@@ -270,7 +282,7 @@ def procurement_node(state: GraphState) -> GraphState:
     # --- Phase 1: plan (read-only; safe to replay) ---------------------
     db = SessionLocal()
     try:
-        by_vendor: dict[str, list[dict]] = defaultdict(list)
+        by_vendor: dict[int, list[dict]] = defaultdict(list)
         unassigned = []
         for item in low_stock:
             assignment = vendor_assignments.get(item["product_id"])
@@ -328,7 +340,7 @@ def procurement_node(state: GraphState) -> GraphState:
     # request round-trip is easy to get out of sync with. The human reviews
     # every draft that needs a decision in one batch instead.
     needs_approval = [d for d in drafts if not d["auto_approved"]]
-    decisions: dict[str, dict] = {}
+    decisions: dict[int, dict] = {}
     if needs_approval:
         resume_value = interrupt(
             {
@@ -366,6 +378,7 @@ def procurement_node(state: GraphState) -> GraphState:
                 db, run_id, draft["vendor_id"], draft["lines"], draft["expected_date"]
             )
             po_id, po_total = po.id, po.total_amount
+            total_qty = sum(l["qty"] for l in draft["lines"])
 
             line_summary = "\n".join(f"- {l['sku']}: qty {l['qty']} @ ${l['unit_cost']:.2f}" for l in draft["lines"])
             rationale = narrate(
@@ -383,16 +396,21 @@ def procurement_node(state: GraphState) -> GraphState:
             )
             db_tools.log_message(
                 db, run_id, "procurement", rationale,
-                extra={"purchase_order_id": po_id, "total_amount": po_total},
+                extra={
+                    "purchase_order_id": po_id, "total_amount": po_total,
+                    "vendor_name": draft["vendor_name"], "total_qty": total_qty,
+                },
             )
 
             approval_id = None
+            po_extra = {"purchase_order_id": po_id, "vendor_name": draft["vendor_name"], "total_qty": total_qty}
             if draft["auto_approved"]:
                 db_tools.auto_approve_po(db, po_id)
                 db_tools.log_message(
                     db, run_id, "procurement",
                     f"PO {po_id} for ${po_total:.2f} is under the "
                     f"${settings.agent_auto_approve_below:.0f} auto-approval threshold — approved automatically.",
+                    extra=po_extra,
                 )
             else:
                 decision = decisions.get(draft["vendor_id"], {})
@@ -405,6 +423,7 @@ def procurement_node(state: GraphState) -> GraphState:
                     db, run_id, "procurement",
                     f"PO {po_id} totals ${po_total:.2f}, above the auto-approval threshold. "
                     f"Human reviewer {'approved' if approved else 'rejected'} it.",
+                    extra=po_extra,
                 )
 
             po_actions.append(
@@ -448,39 +467,77 @@ def logistics_node(state: GraphState) -> GraphState:
         for po_action in approved_pos:
             warehouse = db.query(Warehouse).get(po_action["destination_warehouse_id"]) if po_action.get("destination_warehouse_id") else None
             destination = warehouse.name if warehouse else None
-            candidates = db_tools.route_candidates_for_destination(db, destination) if destination else []
+
+            # Ship on lanes that actually originate where this PO's vendor
+            # is — an overseas vendor's goods move on an international
+            # lane out of its region, not a US domestic truck route (and a
+            # domestic vendor never ships "via Port of Shanghai"). This is
+            # what brings the international route catalog — and its
+            # disruption-driven rerouting — into real shipment bookings
+            # instead of just the read-only Routes page.
+            vendor = db.query(Vendor).get(po_action["vendor_id"]) if po_action.get("vendor_id") else None
+            origin_region = (vendor.origin_region if vendor and vendor.origin_region else "North America")
+            candidates = db_tools.route_candidates_for_destination(db, destination, origin_region=origin_region) if destination else []
 
             if not candidates:
                 db_tools.log_message(
                     db, run_id, "logistics",
-                    f"No candidate shipping routes on file into "
-                    f"{destination or 'the destination warehouse'} for PO {po_action['purchase_order_id']} — "
-                    "left unshipped.",
+                    f"No candidate shipping routes on file out of {origin_region} into "
+                    f"{destination or 'the destination warehouse'} for PO {po_action['purchase_order_id']} "
+                    f"({po_action['vendor_name']}) — left unshipped.",
                 )
                 continue
+
+            # The route that scores best on *undisrupted* baseline figures is
+            # what the optimization would schedule with nothing going wrong
+            # — the "as scheduled" lane. The route actually booked is chosen
+            # below on *effective* (disruption-adjusted) figures instead,
+            # which is how an active disruption on the scheduled lane gets
+            # automatically routed around.
+            scheduled = max(candidates, key=lambda c: c["baseline_composite_score"])
 
             top = candidates[0]
             chosen = top
             ai_chosen = False
             rationale = f"Best deterministic score on cost/transit-time/reliability ({top['composite_score']})."
+            if top["active_disruptions"]:
+                rationale += (
+                    " Note: affected by " + ", ".join(d.title for d in top["active_disruptions"]) + "."
+                )
 
             if len(candidates) > 1:
-                options_text = "\n".join(
-                    f"- id {c['route_id']}: {c['carrier']} via {c['origin']}, "
-                    f"${c['cost']:.2f}, {c['avg_transit_days']}-day avg transit, "
-                    f"{int(c['reliability_score'] * 100)}% on-time"
-                    for c in candidates
-                )
+                def _describe(c):
+                    disruption_note = ""
+                    if c["active_disruptions"]:
+                        names = ", ".join(f"{d.category.value}: {d.title}" for d in c["active_disruptions"])
+                        disruption_note = f"; AFFECTED BY: {names}"
+                    origin_label = f"{c['origin']}, {c['origin_country']}" if c.get("origin_country") else c["origin"]
+                    return (
+                        f"- id {c['route_id']}: {c['carrier']} ({c['mode']}) via {origin_label}, "
+                        f"baseline ${c['cost']:.2f}/{c['avg_transit_days']}d → "
+                        f"effective ${c['effective_cost']:.2f}/{c['effective_transit_days']}d, "
+                        f"{int(c['effective_reliability_score'] * 100)}% on-time{disruption_note}"
+                    )
+
+                options_text = "\n".join(_describe(c) for c in candidates)
                 result = decide(
                     system_prompt=(
                         "You are the logistics agent in a supply-chain AI pipeline. Choose the best "
                         "shipping route for this purchase order, weighing cost, transit time, and "
-                        "carrier reliability together. "
+                        "carrier reliability together. Each option's 'effective' cost/transit/reliability "
+                        "already accounts for any active real-world disruptions on that lane (tariffs, "
+                        "strikes, canal restrictions, congestion, weather, etc.) — judge options on those "
+                        "effective figures, not the baseline ones, and prefer avoiding lanes with active "
+                        "disruptions when a comparable undisrupted option exists. If you pick a route other "
+                        "than the one marked SCHEDULED below, your rationale MUST say why — name the "
+                        "disruption that made the scheduled lane worse and the cost/time this alternate saves. "
                         'Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}'
                     ),
                     user_prompt=(
                         f"Purchase order total: ${po_action['total_amount']:.2f}\n"
-                        f"Destination: {destination}\nRoute options:\n{options_text}"
+                        f"Destination: {destination}\n"
+                        f"SCHEDULED (best lane with zero disruptions): id {scheduled['route_id']}\n"
+                        f"Route options:\n{options_text}"
                     ),
                     valid_ids={c["route_id"] for c in candidates},
                     id_key="choice_id",
@@ -490,21 +547,74 @@ def logistics_node(state: GraphState) -> GraphState:
                     rationale = result["rationale"]
                     ai_chosen = True
 
-            shipment = db_tools.create_shipment_for_po(db, po_action["purchase_order_id"], chosen)
-            db_tools.log_message(
-                db, run_id, "logistics",
+            rerouted = chosen["route_id"] != scheduled["route_id"]
+            reroute_reason = None
+            if rerouted:
+                disruption_names = (
+                    ", ".join(d.title for d in scheduled["active_disruptions"])
+                    or "active disruptions on that lane"
+                )
+                reroute_reason = (
+                    f"Scheduled lane was {scheduled['carrier']} via "
+                    f"{scheduled['origin']}{', ' + scheduled['origin_country'] if scheduled.get('origin_country') else ''}"
+                    f"{_ocean_note(scheduled)} (normally ${scheduled['cost']:.2f}, "
+                    f"total transit time of {scheduled['avg_transit_days']:.0f}d), but {disruption_names} "
+                    f"pushed its effective cost to ${scheduled['effective_cost']:.2f} with a total transit time of "
+                    f"{scheduled['effective_transit_days']:.0f}d — rerouted to {chosen['carrier']} via "
+                    f"{chosen['origin']}{', ' + chosen['origin_country'] if chosen.get('origin_country') else ''}"
+                    f"{_ocean_note(chosen)} instead (${chosen['effective_cost']:.2f}, total transit time of "
+                    f"{chosen['effective_transit_days']:.0f}d)."
+                )
+                if ai_chosen:
+                    reroute_reason += f" Agent's reasoning: {rationale}"
+
+            shipment = db_tools.create_shipment_for_po(
+                db, po_action["purchase_order_id"], chosen,
+                scheduled_route=scheduled, reroute_reason=reroute_reason,
+            )
+            disruption_summary = (
+                f" Active disruptions on this lane: "
+                + ", ".join(d.title for d in chosen["active_disruptions"]) + "."
+                if chosen["active_disruptions"] else ""
+            )
+            log_text = (
                 f"PO {po_action['purchase_order_id']} shipped via {chosen['carrier']} "
-                f"(${chosen['cost']:.2f}, ~{chosen['avg_transit_days']}-day transit) — "
-                f"{'AI-selected' if ai_chosen else 'best deterministic score'}. {rationale}",
-                extra={"shipment_id": shipment.id, "route_id": chosen["route_id"]},
+                f"(${chosen['effective_cost']:.2f}, ~{chosen['effective_transit_days']}-day transit) — "
+                f"{'AI-selected' if ai_chosen else 'best deterministic score'}. {rationale}{disruption_summary}"
+            )
+            if reroute_reason:
+                log_text += f" REROUTED FROM SCHEDULED LANE: {reroute_reason}"
+            db_tools.log_message(
+                db, run_id, "logistics", log_text,
+                extra={
+                    "shipment_id": shipment.id,
+                    "route_id": chosen["route_id"],
+                    "purchase_order_id": po_action["purchase_order_id"],
+                    "scheduled_route_id": scheduled["route_id"],
+                    "rerouted": rerouted,
+                    # Lets the UI offer a "Map" button only for a route that
+                    # actually leaves North America, where a map earns its
+                    # keep — a domestic truck lane has nothing worth mapping.
+                    "mode": chosen["mode"],
+                    "origin_region": chosen["origin_region"],
+                    "origin_country": chosen.get("origin_country"),
+                    "destination": destination,
+                },
             )
             shipment_actions.append({
                 "purchase_order_id": po_action["purchase_order_id"],
                 "shipment_id": shipment.id,
                 "route_id": chosen["route_id"],
+                "scheduled_route_id": scheduled["route_id"],
+                "rerouted": rerouted,
+                "reroute_reason": reroute_reason,
                 "carrier": chosen["carrier"],
-                "cost": chosen["cost"],
-                "avg_transit_days": chosen["avg_transit_days"],
+                "origin": chosen["origin"],
+                "distance_km": chosen["distance_km"],
+                "cost": chosen["effective_cost"],
+                "avg_transit_days": chosen["effective_transit_days"],
+                "eta": shipment.eta.isoformat() if shipment.eta else None,
+                "disrupted": bool(chosen["active_disruptions"]),
                 "ai_chosen": ai_chosen,
             })
 
@@ -530,7 +640,17 @@ def logistics_node(state: GraphState) -> GraphState:
         db.close()
 
 
-def _po_is_approved(db, po_id: str) -> bool:
+def _ocean_note(route: dict) -> str:
+    """For a route candidate with a real computed ocean leg, a short
+    parenthetical naming the ocean-specific distance and the slice of the
+    lane's cost that distance actually drives — this is what explains *why*
+    an international lane's cost/time moved, beyond just the final number."""
+    if not route.get("ocean_distance_nm"):
+        return ""
+    return f" ({route['ocean_distance_nm']:,.0f} nm ocean leg, ${route['ocean_cost']:.2f} of that cost)"
+
+
+def _po_is_approved(db, po_id: int) -> bool:
     po = db.query(PurchaseOrder).get(po_id)
     return bool(po and po.status == POStatus.approved)
 
@@ -553,6 +673,7 @@ def supervisor_node(state: GraphState) -> GraphState:
         awaiting = [p for p in po_actions if not p["auto_approved"]]
         ai_forecasts = [f for f in forecasts if f.get("ai_adjusted")]
         ai_routes = [s for s in shipment_actions if s.get("ai_chosen")]
+        rerouted = [s for s in shipment_actions if s.get("rerouted")]
 
         summary_prompt = (
             f"Low-stock items found: {len(low_stock)}\n"
@@ -561,6 +682,9 @@ def supervisor_node(state: GraphState) -> GraphState:
             f"${sum(p['total_amount'] for p in approved):.2f})\n"
             f"Purchase orders awaiting/decided by human approval: {len(awaiting)}\n"
             f"Shipments booked this run: {len(shipment_actions)} ({len(ai_routes)} AI-selected route)\n"
+            f"Shipments rerouted off their scheduled lane due to disruptions: {len(rerouted)}"
+            + (": " + "; ".join(s["reroute_reason"] for s in rerouted if s.get("reroute_reason")) if rerouted else "")
+            + "\n"
             f"Delayed shipments flagged: {len(shipment_issues)}\n"
         )
         summary = narrate(

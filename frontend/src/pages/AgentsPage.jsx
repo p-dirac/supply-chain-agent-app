@@ -1,22 +1,261 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client.js";
 import { StatusBadge } from "./DashboardPage.jsx";
+import { exportRunToPdf } from "../lib/exportRunPdf.js";
+import RouteMap from "../components/RouteMap.jsx";
+
+// Groups a run's chronological messages into render blocks: a message
+// carrying extra_data.purchase_order_id joins a bordered box with every
+// other message for that same PO (procurement's draft/approval messages
+// plus logistics' shipping decision), wherever in the run they occurred;
+// everything else (forecasting, supplier-scoring, the supervisor summary,
+// the delay-check line) stays in the plain timeline. Blocks appear in the
+// order each PO/message first showed up, so the run still reads top-to-
+// bottom the way it happened.
+function groupMessagesByPO(messages) {
+  const sorted = [...messages].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  const blocks = [];
+  const poBlocks = new Map();
+  for (const m of sorted) {
+    const poId = m.extra_data?.purchase_order_id;
+    if (!poId) {
+      blocks.push({ type: "single", message: m });
+      continue;
+    }
+    let block = poBlocks.get(poId);
+    if (!block) {
+      block = {
+        type: "po", poId, vendorName: null, totalAmount: null, totalQty: null, rerouted: false,
+        routeId: null, mode: null, originRegion: null, originCountry: null, destination: null,
+        messages: [],
+      };
+      poBlocks.set(poId, block);
+      blocks.push(block);
+    }
+    block.messages.push(m);
+    if (m.extra_data?.vendor_name) block.vendorName = m.extra_data.vendor_name;
+    if (m.extra_data?.total_amount != null) block.totalAmount = m.extra_data.total_amount;
+    if (m.extra_data?.total_qty != null) block.totalQty = m.extra_data.total_qty;
+    if (m.extra_data?.rerouted) block.rerouted = true;
+    // Logistics' shipping-decision message carries the booked route's mode/
+    // region — an international (non-"truck") lane is what earns the map.
+    if (m.extra_data?.route_id != null && m.extra_data?.mode) {
+      block.routeId = m.extra_data.route_id;
+      block.mode = m.extra_data.mode;
+      block.originRegion = m.extra_data.origin_region;
+      block.originCountry = m.extra_data.origin_country;
+      block.destination = m.extra_data.destination;
+    }
+  }
+  return blocks;
+}
+
+function isGlobalRoute(block) {
+  return !!block.mode && block.mode !== "truck";
+}
+
+function MessageRow({ m }) {
+  return (
+    <div className="timeline-item">
+      <div className="timeline-agent">{m.agent_name}</div>
+      <div className="timeline-content">{m.content}</div>
+      <div className="timeline-time">{new Date(m.created_at).toLocaleTimeString()}</div>
+    </div>
+  );
+}
+
+function RunTimeline({ messages, warehousesByName }) {
+  const blocks = groupMessagesByPO(messages || []);
+  const [expandedMapPoId, setExpandedMapPoId] = useState(null);
+  const [legsByRoute, setLegsByRoute] = useState({}); // routeId -> legs[] | "loading" | "error"
+
+  function toggleMap(block) {
+    if (expandedMapPoId === block.poId) {
+      setExpandedMapPoId(null);
+      return;
+    }
+    setExpandedMapPoId(block.poId);
+    if (block.routeId != null && !legsByRoute[block.routeId]) {
+      setLegsByRoute((prev) => ({ ...prev, [block.routeId]: "loading" }));
+      api
+        .getRoute(block.routeId)
+        .then((r) => setLegsByRoute((prev) => ({ ...prev, [block.routeId]: r.legs || [] })))
+        .catch(() => setLegsByRoute((prev) => ({ ...prev, [block.routeId]: "error" })));
+    }
+  }
+
+  return (
+    <div className="timeline">
+      {blocks.map((b, i) =>
+        b.type === "single" ? (
+          <MessageRow key={b.message.id} m={b.message} />
+        ) : (
+          <div
+            key={b.poId}
+            style={{
+              border: `1px solid ${b.rerouted ? "var(--warn)" : "var(--panel-border)"}`,
+              borderRadius: 10,
+              padding: "10px 12px",
+              margin: "10px 0",
+              background: "rgba(37,99,235,0.03)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 600 }}>
+                Purchase Order {b.poId}
+                {b.vendorName ? ` — ${b.vendorName}` : ""}
+                {b.totalAmount != null ? ` — $${b.totalAmount.toFixed(2)}` : ""}
+                {b.totalQty != null && (
+                  <span style={{ fontWeight: 400, color: "var(--text-dim)" }}> · qty ordered {b.totalQty}</span>
+                )}
+              </div>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                {b.rerouted && <span className="badge badge-warn">rerouted</span>}
+                {isGlobalRoute(b) && (
+                  <button className="secondary" style={{ padding: "3px 10px", fontSize: 12 }} onClick={() => toggleMap(b)}>
+                    {expandedMapPoId === b.poId ? "Hide map" : "Map"}
+                  </button>
+                )}
+              </div>
+            </div>
+            {b.messages.map((m) => (
+              <MessageRow key={m.id} m={m} />
+            ))}
+            {expandedMapPoId === b.poId && isGlobalRoute(b) && (
+              <div style={{ marginTop: 10 }}>
+                {legsByRoute[b.routeId] === "loading" ? (
+                  <div style={{ fontSize: 13, color: "var(--text-dim)" }}>Loading route…</div>
+                ) : legsByRoute[b.routeId] === "error" ? (
+                  <div style={{ fontSize: 13, color: "var(--bad)" }}>Couldn't load route detail.</div>
+                ) : (
+                  <RouteMap
+                    primaryLegs={legsByRoute[b.routeId] || []}
+                    destCoord={b.destination ? warehousesByName[b.destination] : null}
+                    originCountry={b.originCountry}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
+function RunListEntry({ run, selected, onClick }) {
+  const label = run.target_product_name
+    ? run.target_product_name + (run.vendor_name ? ` → ${run.vendor_name}` : "")
+    : "Full inventory sweep";
+  return (
+    <button
+      className="secondary"
+      onClick={onClick}
+      style={{
+        textAlign: "left", display: "flex", flexDirection: "column", gap: 2,
+        background: selected ? "rgba(37,99,235,0.1)" : "transparent",
+      }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        <span style={{ fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {label}
+        </span>
+        <StatusBadge status={run.status} />
+      </div>
+      <div style={{ fontSize: 11, color: "var(--text-dim)" }}>
+        {run.id} · {new Date(run.started_at).toLocaleString()}
+      </div>
+    </button>
+  );
+}
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+function humanize(s) {
+  return (s || "").replace(/_/g, " ");
+}
 
 export default function AgentsPage() {
   const [runs, setRuns] = useState([]);
+  const [lowStock, setLowStock] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [selectedRun, setSelectedRun] = useState(null);
   const [goal, setGoal] = useState(
     "Scan inventory, forecast demand, reorder low-stock items, and check shipment delays."
   );
-  const [triggering, setTriggering] = useState(false);
+  const [triggeringId, setTriggeringId] = useState(null); // "sweep" | product_id | null
+  // product_id's (plus "sweep") whose "Run agent" button has already been
+  // pressed this simulated month — stays disabled until the next "Next
+  // month" advance succeeds, not just while the request is in-flight.
+  const [ranThisMonth, setRanThisMonth] = useState(() => new Set());
   const [error, setError] = useState(null);
   const pollRef = useRef(null);
 
+  const [warehousesByName, setWarehousesByName] = useState({});
+  const [warehousesById, setWarehousesById] = useState({});
+  const [simState, setSimState] = useState(null);
+  const [timeSpanYears, setTimeSpanYears] = useState(1);
+  const [starting, setStarting] = useState(false);
+  const [advancing, setAdvancing] = useState(false);
+  const [simError, setSimError] = useState(null);
+  const [lastMonthResult, setLastMonthResult] = useState(null);
+
   useEffect(() => {
     loadRuns();
+    loadLowStock();
+    api.getSimState().then(setSimState).catch((e) => setSimError(e.message));
+    api.listWarehouses().then((warehouses) => {
+      setWarehousesByName(
+        Object.fromEntries(
+          warehouses
+            .filter((w) => w.latitude != null && w.longitude != null)
+            .map((w) => [w.name, { lat: w.latitude, lng: w.longitude, name: w.name }])
+        )
+      );
+      setWarehousesById(Object.fromEntries(warehouses.map((w) => [w.id, w.name])));
+    }).catch(() => {});
     return () => clearInterval(pollRef.current);
   }, []);
+
+  async function startSimulation() {
+    setStarting(true);
+    setSimError(null);
+    try {
+      const state = await api.startSimulation(timeSpanYears);
+      setSimState(state);
+      setLastMonthResult(null);
+    } catch (e) {
+      setSimError(e.message);
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  async function advanceMonth() {
+    setAdvancing(true);
+    setSimError(null);
+    try {
+      const result = await api.nextMonth();
+      setSimState({
+        year: result.year, month: result.month,
+        elapsed_months: result.elapsed_months, time_span_months: result.time_span_months,
+        finished: result.finished,
+      });
+      setLastMonthResult(result);
+      // A new month resets which "Run agent" buttons are available again.
+      setRanThisMonth(new Set());
+      // New/resolved disruptions and restocked/sold-down inventory affect
+      // what's low-stock and what the logistics agent will see next run.
+      loadLowStock();
+    } catch (e) {
+      setSimError(e.message);
+    } finally {
+      setAdvancing(false);
+    }
+  }
 
   useEffect(() => {
     if (!selectedId) return;
@@ -35,6 +274,10 @@ export default function AgentsPage() {
     }).catch((e) => setError(e.message));
   }
 
+  function loadLowStock() {
+    api.listInventory(true).then(setLowStock).catch((e) => setError(e.message));
+  }
+
   function loadRun(id, silent = false) {
     api.getRun(id).then((r) => {
       setSelectedRun(r);
@@ -46,16 +289,36 @@ export default function AgentsPage() {
     });
   }
 
-  async function triggerRun() {
-    setTriggering(true);
+  async function triggerItemRun(item) {
+    setTriggeringId(item.product_id);
     setError(null);
     try {
-      const run = await api.triggerRun(goal, "manual");
-      setTriggering(false);
+      const run = await api.triggerRun(
+        `Forecast demand, reorder ${item.product.name}, and book its shipment.`,
+        "manual",
+        item.product_id
+      );
+      setTriggeringId(null);
+      setRanThisMonth((prev) => new Set(prev).add(item.product_id));
       setSelectedId(run.id);
       loadRuns();
     } catch (e) {
-      setTriggering(false);
+      setTriggeringId(null);
+      setError(e.message);
+    }
+  }
+
+  async function triggerSweep() {
+    setTriggeringId("sweep");
+    setError(null);
+    try {
+      const run = await api.triggerRun(goal, "manual");
+      setTriggeringId(null);
+      setRanThisMonth((prev) => new Set(prev).add("sweep"));
+      setSelectedId(run.id);
+      loadRuns();
+    } catch (e) {
+      setTriggeringId(null);
       setError(e.message);
     }
   }
@@ -78,49 +341,170 @@ export default function AgentsPage() {
       <h1>Agent Workflow</h1>
       <p className="page-subtitle">
         LangGraph pipeline — forecasting → supplier scoring → procurement → logistics →
-        supervisor — reasoning narrated by a local qwen2.5:7b model via Ollama. The forecasting,
-        supplier-scoring, and logistics agents let the model choose between pre-scored options
-        (demand forecast adjustment, vendor, and shipping route) rather than just narrating a
-        fixed deterministic result; large purchase orders still pause for your approval.
+        supervisor — reasoning narrated by a local qwen2.5:7b model via Ollama. Each low-stock
+        item below gets its own run, so a run's result (and the Shipments/Routes it books)
+        stays about one procurement instead of a mixed batch; large purchase orders still pause
+        for your approval.
       </p>
       {error && <div className="error-banner">{error}</div>}
 
       <div className="panel">
-        <h2>Trigger a run</h2>
-        <textarea
-          value={goal}
-          onChange={(e) => setGoal(e.target.value)}
-          rows={2}
-          style={{
-            width: "100%", background: "#f5f7fa", color: "inherit", border: "1px solid var(--panel-border)",
-            borderRadius: 8, padding: 10, fontSize: 13, marginBottom: 10, resize: "vertical",
-          }}
-        />
-        <button onClick={triggerRun} disabled={triggering}>
-          {triggering ? "Starting..." : "Run agent pipeline"}
-        </button>
+        <h2>Time evolver</h2>
+        <p style={{ fontSize: 13, color: "var(--text-dim)", marginTop: -6, marginBottom: 12 }}>
+          Advance the world a month at a time: inventory sells down, shipments that have reached
+          their ETA arrive and restock, any disruption due to clear is resolved, and one new
+          simulated news disruption is generated and linked onto a real shipping lane — same
+          disruption model the Routes page and the logistics agent already use.
+        </p>
+        {simError && <div className="error-banner">{simError}</div>}
+
+        <div style={{ display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 22, fontWeight: 600 }}>
+              {simState ? `${MONTH_NAMES[simState.month - 1]} ${simState.year}` : "—"}
+            </div>
+            {simState && (
+              <div style={{ fontSize: 12, color: "var(--text-dim)" }}>
+                Month {simState.elapsed_months} of {simState.time_span_months}
+                {simState.finished ? " — time span complete" : ""}
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <label style={{ fontSize: 13 }}>Time span</label>
+            <select
+              value={timeSpanYears}
+              onChange={(e) => setTimeSpanYears(Number(e.target.value))}
+              style={{ background: "#f5f7fa", border: "1px solid var(--panel-border)", borderRadius: 8, padding: "7px 10px", fontSize: 13 }}
+            >
+              {[1, 2, 3, 4, 5].map((y) => (
+                <option key={y} value={y}>{y} year{y > 1 ? "s" : ""}</option>
+              ))}
+            </select>
+            <button className="secondary" onClick={startSimulation} disabled={starting}>
+              {starting ? "Starting..." : simState ? "Restart" : "Start"}
+            </button>
+          </div>
+
+          <button onClick={advanceMonth} disabled={advancing || !simState || simState.finished}>
+            {advancing ? "Advancing..." : "Next month"}
+          </button>
+        </div>
+
+        {lastMonthResult && (
+          <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ display: "flex", gap: 10, fontSize: 13, flexWrap: "wrap" }}>
+              <span className="badge badge-neutral">{lastMonthResult.sales_reductions.length} item(s) sold down</span>
+              <span className="badge badge-neutral">{lastMonthResult.shipments_arrived.length} shipment(s) arrived</span>
+              {lastMonthResult.resolved_disruptions.length > 0 && (
+                <span className="badge badge-ok">{lastMonthResult.resolved_disruptions.length} disruption(s) resolved</span>
+              )}
+            </div>
+
+            <div style={{ background: "#f5f7fa", borderRadius: 8, padding: 12 }}>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 4 }}>
+                <span className="badge badge-warn">{humanize(lastMonthResult.new_disruption.category)}</span>
+                <strong style={{ fontSize: 13.5 }}>{lastMonthResult.new_disruption.title}</strong>
+              </div>
+              <div style={{ fontSize: 13, color: "var(--text-dim)" }}>{lastMonthResult.new_disruption.description}</div>
+              <div style={{ fontSize: 11.5, marginTop: 6, color: "var(--text-dim)" }}>
+                {lastMonthResult.new_disruption.affected_route_ids.length} route(s) affected · resolves{" "}
+                {new Date(lastMonthResult.new_disruption.resolved_at).toLocaleDateString()} · full detail on the Routes page
+              </div>
+            </div>
+
+            {lastMonthResult.shipments_arrived.length > 0 && (
+              <div style={{ fontSize: 13 }}>
+                {lastMonthResult.shipments_arrived.map((s) => (
+                  <div key={s.shipment_id} style={{ marginBottom: 4 }}>
+                    • Shipment {s.shipment_id} delivered to {s.destination || "—"}:{" "}
+                    {s.restocked_items.map((ri) => `${ri.sku} +${ri.restocked_qty} (now ${ri.qty_after})`).join(", ") || "nothing to restock"}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="panel">
+        <h2>Low-stock items — run agent per item</h2>
+        {lowStock.length === 0 ? (
+          <div className="empty-state">Nothing is currently low on stock.</div>
+        ) : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Warehouse</th>
+                  <th>Available</th>
+                  <th>Reorder pt.</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {lowStock.map((item) => (
+                  <tr key={item.id}>
+                    <td>{item.product?.name}</td>
+                    <td>{warehousesById[item.warehouse_id] || "—"}</td>
+                    <td>{item.qty_on_hand - item.qty_reserved}</td>
+                    <td>{item.reorder_point}</td>
+                    <td style={{ textAlign: "right" }}>
+                      <button
+                        className="secondary"
+                        disabled={triggeringId === item.product_id || ranThisMonth.has(item.product_id)}
+                        onClick={() => triggerItemRun(item)}
+                        title={ranThisMonth.has(item.product_id) ? "Already ran this month — advance to next month to run again" : undefined}
+                      >
+                        {triggeringId === item.product_id
+                          ? "Starting..."
+                          : ranThisMonth.has(item.product_id)
+                          ? "Ran this month"
+                          : "Run agent"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--panel-border)" }}>
+          <div style={{ fontSize: 12.5, color: "var(--text-dim)", marginBottom: 8 }}>
+            Or run everything at once (one combined run across every low-stock item, plus the
+            shipment-delay check):
+          </div>
+          <textarea
+            value={goal}
+            onChange={(e) => setGoal(e.target.value)}
+            rows={2}
+            style={{
+              width: "100%", background: "#f5f7fa", color: "inherit", border: "1px solid var(--panel-border)",
+              borderRadius: 8, padding: 10, fontSize: 13, marginBottom: 10, resize: "vertical",
+            }}
+          />
+          <button
+            onClick={triggerSweep}
+            disabled={triggeringId === "sweep" || ranThisMonth.has("sweep")}
+            title={ranThisMonth.has("sweep") ? "Already ran this month — advance to next month to run again" : undefined}
+          >
+            {triggeringId === "sweep" ? "Starting..." : ranThisMonth.has("sweep") ? "Ran this month" : "Run full sweep"}
+          </button>
+        </div>
       </div>
 
       <div style={{ display: "flex", gap: 20 }}>
-        <div className="panel" style={{ width: 260, flexShrink: 0 }}>
+        <div className="panel" style={{ width: 280, flexShrink: 0 }}>
           <h2>Runs</h2>
           {runs.length === 0 ? (
             <div className="empty-state">No runs yet.</div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               {runs.map((r) => (
-                <button
-                  key={r.id}
-                  className="secondary"
-                  onClick={() => setSelectedId(r.id)}
-                  style={{
-                    textAlign: "left", display: "flex", justifyContent: "space-between",
-                    alignItems: "center", background: r.id === selectedId ? "rgba(37,99,235,0.1)" : "transparent",
-                  }}
-                >
-                  <span style={{ fontSize: 12 }}>{r.id}</span>
-                  <StatusBadge status={r.status} />
-                </button>
+                <RunListEntry key={r.id} run={r} selected={r.id === selectedId} onClick={() => setSelectedId(r.id)} />
               ))}
             </div>
           )}
@@ -152,25 +536,25 @@ export default function AgentsPage() {
 
               <div className="panel">
                 <div className="flex-row">
-                  <h2>Run {selectedRun.id}</h2>
-                  <StatusBadge status={selectedRun.status} />
+                  <h2>
+                    Run {selectedRun.id}
+                    {selectedRun.target_product_name ? ` — ${selectedRun.target_product_name}` : ""}
+                  </h2>
+                  <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                    <StatusBadge status={selectedRun.status} />
+                    {(selectedRun.status === "completed" || selectedRun.status === "failed") && (
+                      <button className="secondary" onClick={() => exportRunToPdf(selectedRun)}>
+                        Export to PDF
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {selectedRun.summary && (
                   <div style={{ fontSize: 13.5, background: "#f5f7fa", borderRadius: 8, padding: 12, marginBottom: 14 }}>
                     {selectedRun.summary}
                   </div>
                 )}
-                <div className="timeline">
-                  {[...(selectedRun.messages || [])]
-                    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
-                    .map((m) => (
-                      <div className="timeline-item" key={m.id}>
-                        <div className="timeline-agent">{m.agent_name}</div>
-                        <div className="timeline-content">{m.content}</div>
-                        <div className="timeline-time">{new Date(m.created_at).toLocaleTimeString()}</div>
-                      </div>
-                    ))}
-                </div>
+                <RunTimeline messages={selectedRun.messages} warehousesByName={warehousesByName} />
               </div>
             </>
           )}

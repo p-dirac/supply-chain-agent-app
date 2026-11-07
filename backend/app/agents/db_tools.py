@@ -28,6 +28,9 @@ from app.models import (
     PurchaseOrder,
     PurchaseOrderLine,
     ShippingRoute,
+    RouteDisruption,
+    DisruptionEvent,
+    DisruptionStatus,
     Shipment,
     ShipmentStatus,
     POStatus,
@@ -39,15 +42,18 @@ from app.models import (
 settings = get_settings()
 
 
-def log_message(db: Session, run_id: str, agent_name: str, content: str, role: str = "agent", extra: dict | None = None):
+def log_message(db: Session, run_id: int, agent_name: str, content: str, role: str = "agent", extra: dict | None = None):
     msg = AgentMessage(run_id=run_id, agent_name=agent_name, role=role, content=content, extra_data=extra)
     db.add(msg)
     db.commit()
     return msg
 
 
-def find_low_stock_items(db: Session) -> list[dict]:
-    items = db.query(InventoryItem).all()
+def find_low_stock_items(db: Session, product_id: int | None = None) -> list[dict]:
+    query = db.query(InventoryItem)
+    if product_id:
+        query = query.filter(InventoryItem.product_id == product_id)
+    items = query.all()
     low = []
     for it in items:
         available = (it.qty_on_hand or 0) - (it.qty_reserved or 0)
@@ -74,7 +80,7 @@ def find_low_stock_items(db: Session) -> list[dict]:
 # Demand forecasting
 # ---------------------------------------------------------------------------
 
-def demand_stats_for_product(db: Session, product_id: str, days: int = 90) -> dict:
+def demand_stats_for_product(db: Session, product_id: int, days: int = 90) -> dict:
     """Summary statistics over recent demand history: recent/older averages,
     trend, and volatility. This is the deterministic baseline both the plain
     forecast and the LLM-adjusted forecast are built from.
@@ -138,8 +144,8 @@ def baseline_forecast_from_stats(stats: dict, horizon_days: int = 30) -> dict:
 
 def save_forecast(
     db: Session,
-    product_id: str,
-    run_id: str,
+    product_id: int,
+    run_id: int,
     predicted_qty: float,
     confidence: float,
     method: str,
@@ -162,7 +168,7 @@ def save_forecast(
     return forecast
 
 
-def set_forecast_rationale(db: Session, forecast_id: str, rationale: str):
+def set_forecast_rationale(db: Session, forecast_id: int, rationale: str):
     f = db.query(DemandForecast).get(forecast_id)
     if f:
         f.rationale = rationale
@@ -194,7 +200,7 @@ def _normalize(value: float, lo: float, hi: float, higher_is_better: bool) -> fl
     return frac if higher_is_better else 1 - frac
 
 
-def vendor_candidates_for_product(db: Session, product_id: str) -> list[dict]:
+def vendor_candidates_for_product(db: Session, product_id: int) -> list[dict]:
     """Every vendor able to supply this product (its `VendorProduct` sourcing
     options), each with a deterministic composite score weighing cost, lead
     time, and the vendor's overall reliability. Sorted best-first, so
@@ -240,7 +246,7 @@ def vendor_candidates_for_product(db: Session, product_id: str) -> list[dict]:
 # Procurement
 # ---------------------------------------------------------------------------
 
-def create_draft_purchase_order(db: Session, run_id: str, vendor_id: str, lines: list[dict], expected_date: date) -> PurchaseOrder:
+def create_draft_purchase_order(db: Session, run_id: int, vendor_id: int, lines: list[dict], expected_date: date) -> PurchaseOrder:
     total = sum(l["qty"] * l["unit_cost"] for l in lines)
     po = PurchaseOrder(
         vendor_id=vendor_id,
@@ -266,19 +272,19 @@ def create_draft_purchase_order(db: Session, run_id: str, vendor_id: str, lines:
     return po
 
 
-def auto_approve_po(db: Session, po_id: str):
+def auto_approve_po(db: Session, po_id: int):
     po = db.query(PurchaseOrder).get(po_id)
     po.status = POStatus.approved
     db.commit()
 
 
-def set_po_status(db: Session, po_id: str, status: POStatus):
+def set_po_status(db: Session, po_id: int, status: POStatus):
     po = db.query(PurchaseOrder).get(po_id)
     po.status = status
     db.commit()
 
 
-def create_approval_request(db: Session, run_id: str, agent_name: str, action_type: str, description: str, payload: dict) -> ApprovalRequest:
+def create_approval_request(db: Session, run_id: int, agent_name: str, action_type: str, description: str, payload: dict) -> ApprovalRequest:
     req = ApprovalRequest(
         run_id=run_id,
         agent_name=agent_name,
@@ -292,7 +298,7 @@ def create_approval_request(db: Session, run_id: str, agent_name: str, action_ty
     return req
 
 
-def resolve_approval(db: Session, approval_id: str, approved: bool, decided_by: str) -> ApprovalRequest:
+def resolve_approval(db: Session, approval_id: int, approved: bool, decided_by: str) -> ApprovalRequest:
     """Record the human decision on an approval row. This does NOT touch any
     purchase order — the PO for a pending approval doesn't exist yet (it is
     only created once the pipeline resumes and commits), so the node itself
@@ -308,7 +314,7 @@ def resolve_approval(db: Session, approval_id: str, approved: bool, decided_by: 
     return req
 
 
-def attach_po_to_approval(db: Session, approval_id: str, po_id: str):
+def attach_po_to_approval(db: Session, approval_id: int, po_id: int):
     req = db.query(ApprovalRequest).get(approval_id)
     if not req:
         return
@@ -322,63 +328,188 @@ def attach_po_to_approval(db: Session, approval_id: str, po_id: str):
 # Shipping route scoring + shipment creation
 # ---------------------------------------------------------------------------
 
-def route_candidates_for_destination(db: Session, destination: str) -> list[dict]:
-    """Every candidate shipping lane into `destination`, each with a
-    deterministic composite score weighing cost, transit speed, and the
-    lane's reliability. Sorted best-first; `candidates[0]` is the safe
-    deterministic fallback.
+def active_disruptions_for_route(db: Session, route_id: int) -> list[DisruptionEvent]:
+    """Every disruption currently linked to this route that hasn't been
+    marked resolved (active or monitoring both still carry an impact —
+    "monitoring" just means it's easing).
     """
-    rows = db.query(ShippingRoute).filter(ShippingRoute.destination == destination).all()
+    return (
+        db.query(DisruptionEvent)
+        .join(RouteDisruption, RouteDisruption.disruption_id == DisruptionEvent.id)
+        .filter(
+            RouteDisruption.route_id == route_id,
+            DisruptionEvent.status != DisruptionStatus.resolved,
+        )
+        .order_by(DisruptionEvent.severity.desc())
+        .all()
+    )
+
+
+def _apply_disruptions(route: ShippingRoute, disruptions: list[DisruptionEvent]) -> dict:
+    """Combine a route's baseline cost/transit/reliability with every active
+    disruption affecting it. Cost and delay impacts stack additively across
+    events (several concurrent problems really do compound); reliability is
+    floored at 0 rather than going negative.
+    """
+    cost_pct = sum(d.cost_impact_pct or 0.0 for d in disruptions)
+    delay_days = sum(d.delay_impact_days or 0.0 for d in disruptions)
+    reliability_hit = sum(d.reliability_impact or 0.0 for d in disruptions)
+    return {
+        "effective_cost": round(route.cost * (1 + cost_pct), 2),
+        "effective_transit_days": round(route.avg_transit_days + delay_days, 1),
+        "effective_reliability_score": round(max(0.0, (route.reliability_score or 0.0) - reliability_hit), 4),
+    }
+
+
+def route_candidates_for_destination(
+    db: Session, destination: str, origin_region: str | None = None
+) -> list[dict]:
+    """Every candidate shipping lane into `destination`, each with a
+    deterministic composite score weighing cost, transit speed, and
+    reliability — computed on the *effective* numbers after factoring in
+    every active disruption on that lane (tariffs, strikes, canal issues,
+    weather, etc.), not the undisturbed baseline. Sorted best-first;
+    `candidates[0]` is the safe deterministic fallback.
+
+    `origin_region` scopes candidates to lanes actually usable for a given
+    PO — e.g. a vendor based in Asia ships on an Asia-origin lane, not a US
+    domestic truck route (and vice versa for a domestic vendor). Omit it
+    (as the read-only `/routes/scored` endpoint does, for browsing) to see
+    every candidate regardless of origin.
+    """
+    q = db.query(ShippingRoute).filter(ShippingRoute.destination == destination)
+    if origin_region:
+        q = q.filter(ShippingRoute.origin_region == origin_region)
+    rows = q.all()
     if not rows:
         return []
 
-    costs = [r.cost for r in rows]
-    transits = [r.avg_transit_days for r in rows]
+    per_route_disruptions = {r.id: active_disruptions_for_route(db, r.id) for r in rows}
+    effective = {r.id: _apply_disruptions(r, per_route_disruptions[r.id]) for r in rows}
+
+    costs = [effective[r.id]["effective_cost"] for r in rows]
+    transits = [effective[r.id]["effective_transit_days"] for r in rows]
     cost_lo, cost_hi = min(costs), max(costs)
     transit_lo, transit_hi = min(transits), max(transits)
 
+    # Baseline (undisrupted) scoring, on the exact same candidate set and
+    # normalization, so "what would the agent have picked with nothing
+    # going wrong" is directly comparable to the disruption-aware pick
+    # below — that's what identifies a reroute and lets the logistics
+    # agent explain *why* it chose an alternate over the scheduled lane.
+    base_costs = [r.cost for r in rows]
+    base_transits = [r.avg_transit_days for r in rows]
+    base_cost_lo, base_cost_hi = min(base_costs), max(base_costs)
+    base_transit_lo, base_transit_hi = min(base_transits), max(base_transits)
+
     candidates = []
     for r in rows:
-        cost_score = _normalize(r.cost, cost_lo, cost_hi, higher_is_better=False)
-        transit_score = _normalize(r.avg_transit_days, transit_lo, transit_hi, higher_is_better=False)
-        reliability_score = r.reliability_score or 0.0
+        eff = effective[r.id]
+        cost_score = _normalize(eff["effective_cost"], cost_lo, cost_hi, higher_is_better=False)
+        transit_score = _normalize(eff["effective_transit_days"], transit_lo, transit_hi, higher_is_better=False)
+        reliability_score = eff["effective_reliability_score"]
         composite = round(0.35 * cost_score + 0.35 * transit_score + 0.3 * reliability_score, 4)
+
+        base_cost_score = _normalize(r.cost, base_cost_lo, base_cost_hi, higher_is_better=False)
+        base_transit_score = _normalize(r.avg_transit_days, base_transit_lo, base_transit_hi, higher_is_better=False)
+        baseline_composite = round(
+            0.35 * base_cost_score + 0.35 * base_transit_score + 0.3 * (r.reliability_score or 0.0), 4
+        )
+
         candidates.append(
             {
                 "route_id": r.id,
                 "origin": r.origin,
+                "origin_country": r.origin_country,
+                "origin_region": r.origin_region,
                 "destination": r.destination,
                 "carrier": r.carrier,
+                "mode": r.mode,
                 "distance_km": r.distance_km,
                 "cost": r.cost,
                 "avg_transit_days": r.avg_transit_days,
-                "reliability_score": reliability_score,
+                "reliability_score": r.reliability_score or 0.0,
+                "ocean_distance_nm": r.ocean_distance_nm,
+                "ocean_cost": r.ocean_cost,
+                "effective_cost": eff["effective_cost"],
+                "effective_transit_days": eff["effective_transit_days"],
+                "effective_reliability_score": reliability_score,
+                "active_disruptions": per_route_disruptions[r.id],
                 "composite_score": composite,
+                "baseline_composite_score": baseline_composite,
             }
         )
     candidates.sort(key=lambda c: c["composite_score"], reverse=True)
     return candidates
 
 
+def list_disruptions(db: Session, active_only: bool = False, category: str | None = None) -> list[DisruptionEvent]:
+    q = db.query(DisruptionEvent)
+    if active_only:
+        q = q.filter(DisruptionEvent.status != DisruptionStatus.resolved)
+    if category:
+        q = q.filter(DisruptionEvent.category == category)
+    return q.order_by(DisruptionEvent.severity.desc(), DisruptionEvent.started_at.desc()).all()
+
+
+def create_disruption(db: Session, body: dict, route_ids: list[int]) -> DisruptionEvent:
+    event = DisruptionEvent(**body)
+    db.add(event)
+    db.flush()
+    for route_id in route_ids:
+        db.add(RouteDisruption(route_id=route_id, disruption_id=event.id))
+    db.commit()
+    db.refresh(event)
+    return event
+
+
+def set_disruption_status(db: Session, disruption_id: int, status: DisruptionStatus) -> DisruptionEvent | None:
+    event = db.query(DisruptionEvent).get(disruption_id)
+    if not event:
+        return None
+    event.status = status
+    if status == DisruptionStatus.resolved and not event.resolved_at:
+        event.resolved_at = datetime.utcnow()
+    db.commit()
+    db.refresh(event)
+    return event
+
+
 def create_shipment_for_po(
     db: Session,
-    purchase_order_id: str,
+    purchase_order_id: int,
     route: dict,
     ship_date: date | None = None,
+    scheduled_route: dict | None = None,
+    reroute_reason: str | None = None,
 ) -> Shipment:
     """Create a shipment for a PO that's ready to go out, on the chosen
-    route, and mark the PO as sent.
+    route, and mark the PO as sent. Cost and ETA are taken from the route's
+    *effective* figures (falling back to its baseline when not present, for
+    callers that pass a plain `ShippingRoute` row rather than a scored
+    candidate dict) so a shipment reflects whatever tariffs, strikes, canal
+    restrictions, etc. were affecting the lane at booking time.
+
+    `scheduled_route` is the candidate that would have been chosen with
+    zero active disruptions (see `route_candidates_for_destination`'s
+    `baseline_composite_score`); when it differs from `route`, this was a
+    disruption-driven reroute, and `scheduled_route_id`/`reroute_reason`
+    record that for the Shipments page to show both lanes and explain why.
     """
     ship_date = ship_date or date.today()
-    eta = ship_date + timedelta(days=round(route["avg_transit_days"]))
+    transit_days = route.get("effective_transit_days", route["avg_transit_days"])
+    cost = route.get("effective_cost", route["cost"])
+    eta = ship_date + timedelta(days=round(transit_days))
     shipment = Shipment(
         purchase_order_id=purchase_order_id,
         shipping_route_id=route["route_id"],
+        scheduled_route_id=(scheduled_route or route)["route_id"],
+        reroute_reason=reroute_reason,
         carrier=route["carrier"],
         origin=route["origin"],
         destination=route["destination"],
         distance_km=route["distance_km"],
-        cost=route["cost"],
+        cost=cost,
         status=ShipmentStatus.pending,
         ship_date=ship_date,
         eta=eta,

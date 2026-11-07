@@ -7,18 +7,21 @@ export default function InventoryPage() {
   const [error, setError] = useState(null);
   const [expandedProductId, setExpandedProductId] = useState(null);
   const [vendorOptions, setVendorOptions] = useState({}); // productId -> candidates[] | "loading" | "error"
+  const [warehousesById, setWarehousesById] = useState({});
 
   useEffect(() => {
     load();
   }, [lowStockOnly]);
 
+  useEffect(() => {
+    api.listWarehouses()
+      .then((warehouses) => setWarehousesById(Object.fromEntries(warehouses.map((w) => [w.id, w.name]))))
+      .catch(() => {});
+  }, []);
+
   function load() {
     setError(null);
     api.listInventory(lowStockOnly).then(setItems).catch((e) => setError(e.message));
-  }
-
-  function adjust(item, delta) {
-    api.adjustInventory(item.id, delta).then(load).catch((e) => setError(e.message));
   }
 
   function toggleSuppliers(productId) {
@@ -53,54 +56,66 @@ export default function InventoryPage() {
         {items.length === 0 ? (
           <div className="empty-state">No inventory items found.</div>
         ) : (
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>SKU</th><th>Product</th><th>On hand</th><th>Reserved</th>
-                  <th>Available</th><th>Reorder pt.</th><th>Status</th><th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((it) => {
-                  const available = it.qty_on_hand - it.qty_reserved;
-                  const low = available <= it.reorder_point;
-                  const productId = it.product?.id;
-                  const expanded = expandedProductId === productId;
-                  const options = vendorOptions[productId];
-                  return (
-                    <Fragment key={it.id}>
-                      <tr>
-                        <td>{it.product?.sku}</td>
-                        <td>{it.product?.name}</td>
-                        <td>{it.qty_on_hand}</td>
-                        <td>{it.qty_reserved}</td>
-                        <td>{available}</td>
-                        <td>{it.reorder_point}</td>
-                        <td><span className={`badge ${low ? "badge-warn" : "badge-ok"}`}>{low ? "low" : "ok"}</span></td>
-                        <td style={{ display: "flex", gap: 6 }}>
-                          <button className="secondary" onClick={() => adjust(it, -10)}>-10</button>
-                          <button className="secondary" onClick={() => adjust(it, 10)}>+10</button>
-                          {productId && (
-                            <button className="secondary" onClick={() => toggleSuppliers(productId)}>
-                              {expanded ? "Hide suppliers" : "Suppliers"}
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                      {expanded && (
+          <>
+            <div style={{ fontSize: 12, color: "var(--text-dim)", margin: "4px 0 10px" }}>
+              <strong>On hand</strong> = units physically in the warehouse · <strong>Reserved</strong> = already
+              committed to open orders and not sellable/shippable · <strong>Available</strong> = On hand − Reserved,
+              the figure compared against Reorder pt. to flag an item as low stock. Inventory only changes through
+              the real flow: a low-stock item gets a purchase order, the logistics agent books a shipment with an
+              ETA, and advancing the time evolver ("Next month") restocks it automatically once that shipment
+              arrives.
+            </div>
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>SKU</th><th>Product</th><th>Warehouse</th>
+                    <th title="Units physically in the warehouse right now">On hand</th>
+                    <th title="Already committed to open orders and not sellable/shippable">Reserved</th>
+                    <th title="On hand minus Reserved — what's actually free to sell/ship; compared to Reorder pt. to flag low stock">Available</th>
+                    <th>Reorder pt.</th><th>Status</th><th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((it) => {
+                    const available = it.qty_on_hand - it.qty_reserved;
+                    const low = available <= it.reorder_point;
+                    const productId = it.product?.id;
+                    const expanded = expandedProductId === productId;
+                    const options = vendorOptions[productId];
+                    return (
+                      <Fragment key={it.id}>
                         <tr>
-                          <td colSpan={8} style={{ background: "#f5f7fa" }}>
-                            <SupplierComparison options={options} />
+                          <td>{it.product?.sku}</td>
+                          <td>{it.product?.name}</td>
+                          <td>{warehousesById[it.warehouse_id] || "—"}</td>
+                          <td>{it.qty_on_hand}</td>
+                          <td>{it.qty_reserved}</td>
+                          <td>{available}</td>
+                          <td>{it.reorder_point}</td>
+                          <td><span className={`badge ${low ? "badge-warn" : "badge-ok"}`}>{low ? "low" : "ok"}</span></td>
+                          <td style={{ display: "flex", gap: 6 }}>
+                            {productId && (
+                              <button className="secondary" onClick={() => toggleSuppliers(productId)}>
+                                {expanded ? "Hide suppliers" : "Suppliers"}
+                              </button>
+                            )}
                           </td>
                         </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        {expanded && (
+                          <tr>
+                            <td colSpan={9} style={{ background: "#f5f7fa" }}>
+                              <SupplierComparison options={options} />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </div>

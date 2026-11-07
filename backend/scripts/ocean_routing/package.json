@@ -1,0 +1,10 @@
+{
+  "name": "ocean-routing-helper",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Seed-time helper: computes real, land-avoiding ocean-leg distances and waypoints for the supply chain app's international shipping routes, using @arcnautical/maritime-routing. Not part of the running app — invoked once by backend/app/db/seed.py via `node compute_ocean_legs.mjs <input.json> <output.json>`.",
+  "type": "module",
+  "dependencies": {
+    "@arcnautical/maritime-routing": "^1.0.1"
+  }
+}

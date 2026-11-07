@@ -3,6 +3,7 @@ import DashboardPage from "./pages/DashboardPage.jsx";
 import InventoryPage from "./pages/InventoryPage.jsx";
 import ProcurementPage from "./pages/ProcurementPage.jsx";
 import ShipmentsPage from "./pages/ShipmentsPage.jsx";
+import RoutesPage from "./pages/RoutesPage.jsx";
 import AgentsPage from "./pages/AgentsPage.jsx";
 
 const NAV_ITEMS = [
@@ -10,6 +11,7 @@ const NAV_ITEMS = [
   { to: "/inventory", label: "Inventory" },
   { to: "/procurement", label: "Procurement" },
   { to: "/shipments", label: "Shipments" },
+  { to: "/routes", label: "Routes" },
   { to: "/agents", label: "Agent Workflow" },
 ];
 
@@ -43,6 +45,7 @@ export default function App() {
           <Route path="/inventory" element={<InventoryPage />} />
           <Route path="/procurement" element={<ProcurementPage />} />
           <Route path="/shipments" element={<ShipmentsPage />} />
+          <Route path="/routes" element={<RoutesPage />} />
           <Route path="/agents" element={<AgentsPage />} />
         </Routes>
       </main>

@@ -87,13 +87,20 @@ def decide(
     *,
     system_prompt: str,
     user_prompt: str,
-    valid_ids: set[str],
+    valid_ids: set,
     id_key: str = "choice_id",
 ) -> dict | None:
     """Ask the model to choose one of `valid_ids` and justify it as JSON:
     {"<id_key>": "...", "rationale": "..."}. Returns None (never raises) on
     any failure to reach the model, parse its response, or match a valid id
     — callers are expected to fall back to a deterministic default.
+
+    `valid_ids` now holds database identity-column integers, but the model
+    may still echo one back as a bare number or a quoted string. Matching is
+    done on the string form of each candidate id so either shape round-trips
+    correctly; the id returned in the result keeps its ORIGINAL type (e.g.
+    int) from `valid_ids`, not whatever the model sent, so callers can
+    compare/index with it directly.
     """
     try:
         llm = get_llm()
@@ -106,13 +113,80 @@ def decide(
         parsed = _extract_json((resp.content or "").strip())
         if not parsed:
             return None
-        chosen_id = str(parsed.get(id_key, "")).strip()
-        if chosen_id not in valid_ids:
+        raw_id = str(parsed.get(id_key, "")).strip()
+        chosen_id = next((vid for vid in valid_ids if str(vid) == raw_id), None)
+        if chosen_id is None:
             return None
         rationale = str(parsed.get("rationale", "")).strip() or "(no rationale given)"
         return {id_key: chosen_id, "rationale": rationale}
     except Exception:  # noqa: BLE001
         return None
+
+
+def extract_affected_routes(
+    *,
+    news_text: str,
+    candidate_routes: list[dict],
+) -> list[dict]:
+    """Ask the model to read a simulated news-feed disruption story and
+    decide which of the given shipping routes it affects, as JSON:
+    {"affected_route_ids": ["<id>", ...], "reason": "<one sentence>"}.
+
+    `candidate_routes` is every ShippingRoute in the system (id, origin,
+    origin_country, destination, carrier) — the model is restricted to
+    choosing from these ids, same pattern as `decide()`. Returns a list of
+    {"route_id", "reason"} dicts (empty if the model is unreachable, returns
+    nothing usable, or names no valid route — callers should have already
+    guaranteed at least one real affected route and fall back to that one).
+    """
+    if not candidate_routes:
+        return []
+    try:
+        llm = get_llm()
+        options_text = "\n".join(
+            f"- id {c['id']}: {c['carrier']} from {c['origin']}"
+            f"{', ' + c['origin_country'] if c.get('origin_country') else ''} to {c['destination']}"
+            for c in candidate_routes
+        )
+        resp = llm.invoke(
+            [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a logistics data-extraction agent. Read a short supply-chain "
+                        "news story and decide which of the given shipping routes it disrupts — "
+                        "match on carrier name, origin city/country, or destination mentioned in "
+                        "the story. Usually this is just one or two routes sharing the same "
+                        "origin or carrier. Never invent a route id that isn't listed.\n"
+                        'Respond with ONLY JSON: {"affected_route_ids": ["<id>", ...], '
+                        '"reason": "<one sentence tying the story to the route(s)>"}'
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": f"News story:\n{news_text}\n\nCandidate routes:\n{options_text}",
+                },
+            ]
+        )
+        parsed = _extract_json((resp.content or "").strip())
+        if not parsed:
+            return []
+        # Same string-form matching as `decide()`: candidate_routes' ids are
+        # database identity integers, but the model may echo one back as a
+        # bare number or a quoted string — match on string form and keep the
+        # original (int) id so callers can compare/index with it directly.
+        valid_ids = {c["id"] for c in candidate_routes}
+        chosen_ids = []
+        for rid in parsed.get("affected_route_ids") or []:
+            match = next((vid for vid in valid_ids if str(vid) == str(rid).strip()), None)
+            if match is not None:
+                chosen_ids.append(match)
+        if not chosen_ids:
+            return []
+        reason = str(parsed.get("reason", "")).strip() or "(no rationale given)"
+        return [{"route_id": rid, "reason": reason} for rid in chosen_ids]
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def decide_forecast_adjustment(

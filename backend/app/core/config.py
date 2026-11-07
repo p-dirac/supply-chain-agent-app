@@ -16,6 +16,14 @@ class Settings(BaseSettings):
 
     agent_auto_approve_below: float = 500
 
+    # Time-evolver simulation (Next Month button on the Agent Workflow page)
+    sim_sales_reduction_min_pct: float = 10
+    sim_sales_reduction_max_pct: float = 60
+    sim_restock_min_pct: float = 120
+    sim_restock_max_pct: float = 200
+    sim_disruption_min_weeks: int = 1
+    sim_disruption_max_weeks: int = 30
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

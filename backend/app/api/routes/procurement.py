@@ -45,7 +45,7 @@ def create_purchase_order(body: PurchaseOrderCreate, db: Session = Depends(get_d
 
 
 @router.patch("/purchase-orders/{po_id}/status", response_model=PurchaseOrderOut)
-def update_po_status(po_id: str, body: POStatusUpdate, db: Session = Depends(get_db)):
+def update_po_status(po_id: int, body: POStatusUpdate, db: Session = Depends(get_db)):
     po = db.query(PurchaseOrder).get(po_id)
     if not po:
         raise HTTPException(404, "Purchase order not found")

@@ -82,6 +82,7 @@ export function StatusBadge({ status }) {
   const map = {
     running: "badge-neutral",
     waiting_approval: "badge-warn",
+    running_approval: "badge-neutral",
     completed: "badge-ok",
     failed: "badge-bad",
     draft: "badge-neutral",

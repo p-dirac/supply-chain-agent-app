@@ -2,20 +2,20 @@ from typing import TypedDict, Optional, Any
 
 
 class LowStockItem(TypedDict):
-    inventory_item_id: str
-    product_id: str
+    inventory_item_id: int
+    product_id: int
     sku: str
     product_name: str
-    warehouse_id: str
+    warehouse_id: int
     qty_available: int
     reorder_point: int
     reorder_qty: int
-    preferred_vendor_id: Optional[str]
+    preferred_vendor_id: Optional[int]
     unit_cost: float
 
 
 class ForecastResult(TypedDict):
-    product_id: str
+    product_id: int
     sku: str
     predicted_qty: float
     confidence: float
@@ -25,7 +25,7 @@ class ForecastResult(TypedDict):
 
 
 class VendorAssignment(TypedDict):
-    vendor_id: str
+    vendor_id: int
     vendor_name: str
     unit_cost: float
     lead_time_days: int
@@ -36,29 +36,35 @@ class VendorAssignment(TypedDict):
 
 
 class POAction(TypedDict):
-    vendor_id: str
+    vendor_id: int
     vendor_name: str
     lines: list[dict]
     total_amount: float
     expected_date: str
-    destination_warehouse_id: Optional[str]
+    destination_warehouse_id: Optional[int]
     auto_approved: bool
-    purchase_order_id: Optional[str]
-    approval_id: Optional[str]
+    purchase_order_id: Optional[int]
+    approval_id: Optional[int]
 
 
 class ShipmentAction(TypedDict):
-    purchase_order_id: str
-    shipment_id: str
-    route_id: str
+    purchase_order_id: int
+    shipment_id: int
+    route_id: int
+    scheduled_route_id: int
+    rerouted: bool
+    reroute_reason: Optional[str]
     carrier: str
+    origin: str
+    distance_km: float
     cost: float
     avg_transit_days: float
+    eta: Optional[str]
     ai_chosen: bool
 
 
 class ShipmentIssue(TypedDict):
-    shipment_id: str
+    shipment_id: int
     tracking_number: Optional[str]
     status: str
     eta: Optional[str]
@@ -66,13 +72,14 @@ class ShipmentIssue(TypedDict):
 
 
 class GraphState(TypedDict, total=False):
-    run_id: str
+    run_id: int
     goal: str
     trigger: str
+    target_product_id: Optional[int]  # scope the run to one low-stock product, if set
 
     low_stock_items: list[LowStockItem]
     forecasts: list[ForecastResult]
-    vendor_assignments: dict[str, VendorAssignment]
+    vendor_assignments: dict[int, VendorAssignment]
     po_actions: list[POAction]
     shipment_actions: list[ShipmentAction]
     shipment_issues: list[ShipmentIssue]

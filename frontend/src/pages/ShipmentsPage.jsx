@@ -24,6 +24,12 @@ export default function ShipmentsPage() {
       return;
     }
     setExpandedId(id);
+    // Delivered shipments compare the lane they actually used against the
+    // one the logistics agent booked (both already embedded on the
+    // shipment) rather than today's live-scored candidates — the live
+    // scoring reflects *current* disruptions, which may well have changed
+    // or resolved since this shipment was booked.
+    if (shipment.status === "delivered") return;
     const destination = shipment.destination;
     if (!destination) return;
     if (!routeOptions[destination]) {
@@ -78,7 +84,10 @@ export default function ShipmentsPage() {
                             </span>
                           )}
                         </td>
-                        <td>{s.origin} → {s.destination}</td>
+                        <td>
+                          {s.origin} → {s.destination}
+                          {s.rerouted && <span className="badge badge-warn" style={{ marginLeft: 6 }}>rerouted</span>}
+                        </td>
                         <td>{s.distance_km != null ? `${s.distance_km.toLocaleString()} km` : "—"}</td>
                         <td>{s.cost != null ? `$${s.cost.toFixed(2)}` : "—"}</td>
                         <td>{s.eta || "—"}</td>
@@ -94,7 +103,11 @@ export default function ShipmentsPage() {
                       {expanded && (
                         <tr>
                           <td colSpan={8} style={{ background: "#f5f7fa" }}>
-                            <RouteComparison options={options} chosenRouteId={s.shipping_route_id} />
+                            {s.status === "delivered" ? (
+                              <DeliveredRouteComparison shipment={s} />
+                            ) : (
+                              <RouteComparison options={options} chosenRouteId={s.shipping_route_id} />
+                            )}
                           </td>
                         </tr>
                       )}
@@ -106,6 +119,87 @@ export default function ShipmentsPage() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// `actual` overrides cost/transit/distance with what the shipment itself
+// recorded (its disruption-adjusted, as-booked figures) rather than the
+// route's static baseline — relevant for the lane that was actually used;
+// the scheduled-but-not-taken lane has no such record, so it shows baseline.
+function RouteRow({ route, tag, tagClass, actual }) {
+  if (!route) return null;
+  const cost = actual?.cost ?? route.cost;
+  const transitDays = actual?.avg_transit_days ?? route.avg_transit_days;
+  const distanceKm = actual?.distance_km ?? route.distance_km;
+  return (
+    <tr>
+      <td>{route.carrier}</td>
+      <td>{route.origin}{route.origin_country ? `, ${route.origin_country}` : ""}</td>
+      <td><span className="badge badge-neutral">{route.mode}</span></td>
+      <td>${cost.toFixed(2)}</td>
+      <td>{transitDays}d</td>
+      <td>{distanceKm.toLocaleString()} km</td>
+      <td>{Math.round((route.reliability_score || 0) * 100)}%</td>
+      <td><span className={`badge ${tagClass}`}>{tag}</span></td>
+    </tr>
+  );
+}
+
+// For a delivered shipment: no disruption meant no reroute, so the
+// scheduled lane and the one used are the same route — just show that one
+// row. A disruption-driven reroute shows both, with the reason explaining
+// why the agent moved off the scheduled lane.
+function transitDaysFor(shipment) {
+  if (!shipment.ship_date || !shipment.eta) return undefined;
+  const days = (new Date(shipment.eta) - new Date(shipment.ship_date)) / 86400000;
+  return Math.round(days * 10) / 10;
+}
+
+function DeliveredRouteComparison({ shipment }) {
+  const actual = { cost: shipment.cost, distance_km: shipment.distance_km, avg_transit_days: transitDaysFor(shipment) };
+  if (!shipment.rerouted) {
+    return (
+      <div style={{ padding: 8 }}>
+        <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 6 }}>
+          No active disruption forced a reroute — shipped on the scheduled lane.
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Carrier</th><th>Origin</th><th>Mode</th><th>Cost</th><th>Transit</th>
+              <th>Distance</th><th>Reliability</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <RouteRow route={shipment.shipping_route} tag="scheduled & shipped" tagClass="badge-ok" actual={actual} />
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+  return (
+    <div style={{ padding: 8 }}>
+      <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 6 }}>
+        A disruption on the scheduled lane made an alternate score better at booking time:
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Carrier</th><th>Origin</th><th>Mode</th><th>Cost</th><th>Transit</th>
+            <th>Distance</th><th>Reliability</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <RouteRow route={shipment.scheduled_route} tag="originally scheduled" tagClass="badge-neutral" />
+          <RouteRow route={shipment.shipping_route} tag="actually shipped" tagClass="badge-warn" actual={actual} />
+        </tbody>
+      </table>
+      {shipment.reroute_reason && (
+        <div style={{ fontSize: 12.5, marginTop: 8, padding: 8, background: "#fff", borderRadius: 6, border: "1px solid var(--panel-border)" }}>
+          {shipment.reroute_reason}
+        </div>
+      )}
     </div>
   );
 }
@@ -133,25 +227,44 @@ function RouteComparison({ options, chosenRouteId }) {
       <table>
         <thead>
           <tr>
-            <th>Carrier</th><th>Origin</th><th>Cost</th><th>Avg transit</th>
-            <th>Reliability</th><th>Composite score</th><th></th>
+            <th>Carrier</th><th>Origin</th><th>Mode</th><th>Cost</th><th>Transit</th>
+            <th>Reliability</th><th>Disruptions</th><th>Composite score</th><th></th>
           </tr>
         </thead>
         <tbody>
-          {options.map((c, i) => (
-            <tr key={c.route_id}>
-              <td>{c.carrier}</td>
-              <td>{c.origin}</td>
-              <td>${c.cost.toFixed(2)}</td>
-              <td>{c.avg_transit_days}d</td>
-              <td>{Math.round(c.reliability_score * 100)}%</td>
-              <td>{c.composite_score.toFixed(3)}</td>
-              <td style={{ display: "flex", gap: 6 }}>
-                {i === 0 && <span className="badge badge-ok">top pick</span>}
-                {c.route_id === chosenRouteId && <span className="badge badge-neutral">chosen</span>}
-              </td>
-            </tr>
-          ))}
+          {options.map((c, i) => {
+            const disrupted = c.active_disruptions?.length > 0;
+            return (
+              <tr key={c.route_id}>
+                <td>{c.carrier}</td>
+                <td>{c.origin}{c.origin_country ? `, ${c.origin_country}` : ""}</td>
+                <td><span className="badge badge-neutral">{c.mode}</span></td>
+                <td>
+                  ${c.effective_cost.toFixed(2)}
+                  {disrupted && <span style={{ color: "var(--text-dim)", fontSize: 11 }}> (base ${c.cost.toFixed(2)})</span>}
+                </td>
+                <td>
+                  {c.effective_transit_days}d
+                  {disrupted && <span style={{ color: "var(--text-dim)", fontSize: 11 }}> (base {c.avg_transit_days}d)</span>}
+                </td>
+                <td>{Math.round(c.effective_reliability_score * 100)}%</td>
+                <td>
+                  {disrupted ? (
+                    <span className="badge badge-warn" title={c.active_disruptions.map((d) => d.title).join(", ")}>
+                      {c.active_disruptions.length} active
+                    </span>
+                  ) : (
+                    <span className="badge badge-ok">clear</span>
+                  )}
+                </td>
+                <td>{c.composite_score.toFixed(3)}</td>
+                <td style={{ display: "flex", gap: 6 }}>
+                  {i === 0 && <span className="badge badge-ok">top pick</span>}
+                  {c.route_id === chosenRouteId && <span className="badge badge-neutral">chosen</span>}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

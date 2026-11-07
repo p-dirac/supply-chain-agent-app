@@ -44,10 +44,13 @@ def _apply_result(db: Session, run: AgentRun, result: dict, config: dict):
     db.commit()
 
 
-def start_run(db: Session, run_id: str, goal: str, trigger: str):
+def start_run(db: Session, run_id: int, goal: str, trigger: str, product_id: int | None = None):
     graph = get_graph()
-    config = {"configurable": {"thread_id": run_id}}
-    initial_state = {"run_id": run_id, "goal": goal, "trigger": trigger}
+    # thread_id as str: MemorySaver (in-memory dict) works with any hashable,
+    # but a DB-backed checkpointer (SqliteSaver/PostgresSaver) expects a
+    # string thread_id — stringifying here keeps a future swap painless.
+    config = {"configurable": {"thread_id": str(run_id)}}
+    initial_state = {"run_id": run_id, "goal": goal, "trigger": trigger, "target_product_id": product_id}
 
     run = db.query(AgentRun).get(run_id)
     try:
@@ -61,13 +64,13 @@ def start_run(db: Session, run_id: str, goal: str, trigger: str):
         raise
 
 
-def resume_run(db: Session, run_id: str, approval_id: str, decisions: dict[str, bool], decided_by: str):
+def resume_run(db: Session, run_id: int, approval_id: int, decisions: dict[int, bool], decided_by: str):
     """Resume a paused run. `decisions` maps vendor_id -> approved (bool)
     for every draft purchase order that was included in the pending
     approval's payload.
     """
     graph = get_graph()
-    config = {"configurable": {"thread_id": run_id}}
+    config = {"configurable": {"thread_id": str(run_id)}}
 
     run = db.query(AgentRun).get(run_id)
     try:

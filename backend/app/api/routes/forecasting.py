@@ -10,7 +10,7 @@ from app.schemas.schemas import DemandForecastOut, DemandRecordOut
 router = APIRouter(prefix="/api/forecasting", tags=["forecasting"])
 
 @router.get("/forecasts", response_model=list[DemandForecastOut])
-def list_forecasts(product_id: str | None = None, db: Session = Depends(get_db)):
+def list_forecasts(product_id: int | None = None, db: Session = Depends(get_db)):
     q = db.query(DemandForecast).options(joinedload(DemandForecast.product)).order_by(DemandForecast.created_at.desc())
     if product_id:
         q = q.filter(DemandForecast.product_id == product_id)
@@ -18,7 +18,7 @@ def list_forecasts(product_id: str | None = None, db: Session = Depends(get_db))
 
 
 @router.get("/demand-history", response_model=list[DemandRecordOut])
-def demand_history(product_id: str, days: int = 90, db: Session = Depends(get_db)):
+def demand_history(product_id: int, days: int = 90, db: Session = Depends(get_db)):
     cutoff = date.today() - timedelta(days=days)
     return (
         db.query(DemandRecord)

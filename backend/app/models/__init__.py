@@ -9,6 +9,9 @@ from app.models.entities import (  # noqa: F401
     PurchaseOrder,
     PurchaseOrderLine,
     ShippingRoute,
+    RouteLeg,
+    DisruptionEvent,
+    RouteDisruption,
     Shipment,
     AgentRun,
     AgentMessage,
@@ -17,4 +20,8 @@ from app.models.entities import (  # noqa: F401
     ShipmentStatus,
     AgentRunStatus,
     ApprovalStatus,
+    RouteLegType,
+    DisruptionCategory,
+    DisruptionStatus,
+    SimulationClock,
 )

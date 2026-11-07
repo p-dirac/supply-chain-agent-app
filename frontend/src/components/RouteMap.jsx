@@ -1,0 +1,173 @@
+import { useEffect, useMemo } from "react";
+import { MapContainer, TileLayer, Polyline, CircleMarker, Popup, Tooltip, useMap } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+
+function humanize(s) {
+  return (s || "").replace(/_/g, " ");
+}
+
+// ISO 3166-1 alpha-3 codes for the countries actually used as a route
+// origin/destination in this app. Falls back to the first 3 letters
+// uppercased for anything not listed, rather than showing nothing.
+const COUNTRY_ALPHA3 = {
+  "China": "CHN", "Vietnam": "VNM", "South Korea": "KOR", "India": "IND",
+  "Germany": "DEU", "Netherlands": "NLD", "Italy": "ITA",
+  "Brazil": "BRA", "Chile": "CHL", "United States": "USA",
+};
+
+function alpha3(country) {
+  if (!country) return null;
+  return COUNTRY_ALPHA3[country] || country.slice(0, 3).toUpperCase();
+}
+
+// Leaflet draws polylines as straight lat/lng interpolation, not geodesics —
+// a trans-Pacific lane (e.g. Shanghai 121E -> Long Beach -118W) would
+// otherwise get drawn "the long way" through Europe and Africa, since
+// -118 < 121 numerically. This keeps each successive point within 180° of
+// the last by shifting longitude in ±360° steps, so the line always takes
+// the short way around, matching the ocean it's actually crossing.
+function unwrapPath(points) {
+  const out = [];
+  let prevLng = null;
+  let offset = 0;
+  for (const p of points) {
+    let lng = p.lng + offset;
+    if (prevLng !== null) {
+      while (lng - prevLng > 180) { offset -= 360; lng -= 360; }
+      while (lng - prevLng < -180) { offset += 360; lng += 360; }
+    }
+    out.push([p.lat, lng]);
+    prevLng = lng;
+  }
+  return out;
+}
+
+function routeToPath(legs, destCoord) {
+  const pts = [];
+  for (const l of legs || []) {
+    // An ocean leg's own lat/lng is just a representative point — when a
+    // real, land-avoiding sea path was computed for it (see
+    // backend/scripts/ocean_routing), route through that instead of
+    // jumping straight from the departure point to the arrival point.
+    if (l.leg_type === "ocean" && Array.isArray(l.waypoints) && l.waypoints.length > 0) {
+      for (const wp of l.waypoints) pts.push({ lat: wp.lat, lng: wp.lng });
+    } else if (l.latitude != null && l.longitude != null) {
+      pts.push({ lat: l.latitude, lng: l.longitude });
+    }
+  }
+  if (destCoord) pts.push({ lat: destCoord.lat, lng: destCoord.lng });
+  return unwrapPath(pts);
+}
+
+function FitBounds({ points }) {
+  const map = useMap();
+  useEffect(() => {
+    if (points.length > 0) {
+      map.fitBounds(points, { padding: [28, 28], maxZoom: 5 });
+    }
+  }, [points, map]);
+  return null;
+}
+
+const dotStyle = (color) => ({
+  display: "inline-block", width: 9, height: 9, borderRadius: "50%",
+  background: color, marginRight: 5,
+});
+
+/**
+ * Plots the scheduled route only (solid blue line, one marker per leg —
+ * red for any leg an active disruption on this route plausibly affects).
+ * Alternate candidate lanes aren't drawn here — into the same destination
+ * they usually retrace most of the same path, so a second line just
+ * overlaps the first rather than adding anything; the alternates are
+ * listed as text alongside the map instead.
+ */
+export default function RouteMap({ primaryLegs, destCoord, disruptedLegIds, originCountry, destCountry = "United States" }) {
+  // The destination marker must sit at the SAME (possibly longitude-shifted)
+  // point as the path's last point, not at destCoord's raw, un-shifted
+  // lng — otherwise, on a route whose unwrapping shifted by +/-360°, the
+  // marker renders far outside the map's fitted bounds and never appears.
+  const primaryPath = useMemo(() => routeToPath(primaryLegs, destCoord), [primaryLegs, destCoord]);
+  const destPoint = destCoord && primaryPath.length > 0 ? primaryPath[primaryPath.length - 1] : null;
+  const originLeg = (primaryLegs || []).find((l) => l.latitude != null && l.longitude != null);
+  const originCode = alpha3(originCountry);
+  const destCode = alpha3(destCountry);
+
+  if (primaryPath.length === 0) {
+    return (
+      <div style={{ fontSize: 13, color: "var(--text-dim)" }}>
+        No geographic leg detail on file for this lane — map unavailable.
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div style={{ height: 380, borderRadius: 10, overflow: "hidden", border: "1px solid var(--panel-border)" }}>
+        <MapContainer
+          center={primaryPath[0]}
+          zoom={2}
+          style={{ height: "100%", width: "100%" }}
+          scrollWheelZoom={false}
+        >
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+          <FitBounds points={primaryPath} />
+
+          <Polyline positions={primaryPath} pathOptions={{ color: "#2563eb", weight: 4, opacity: 0.95 }} />
+
+          {(primaryLegs || []).filter((l) => l.latitude != null && l.longitude != null).map((l) => {
+            const disrupted = disruptedLegIds?.has(l.id);
+            const color = disrupted ? "#c0291e" : "#2563eb";
+            const isOrigin = l.id === originLeg?.id;
+            return (
+              <CircleMarker
+                key={l.id}
+                center={[l.latitude, l.longitude]}
+                radius={disrupted ? 7 : 5}
+                pathOptions={{ color, fillColor: color, fillOpacity: 0.9, weight: 2 }}
+              >
+                {isOrigin && originCode && (
+                  <Tooltip permanent direction="top" offset={[0, -6]} className="route-map-country-label">
+                    {originCode}
+                  </Tooltip>
+                )}
+                <Popup>
+                  <strong>{humanize(l.leg_type)}</strong><br />
+                  {l.location}{l.country ? ` (${l.country})` : ""}<br />
+                  {l.description}<br />
+                  ~{l.duration_days}d
+                  {l.distance_nm != null && <> · {l.distance_nm.toLocaleString()} nm</>}
+                  {l.alt_mode && <><br /><em>Alt mode: {l.alt_mode} (~{l.alt_duration_days}d)</em></>}
+                  {disrupted && <><br /><span style={{ color: "#c0291e" }}>Affected by an active disruption</span></>}
+                </Popup>
+              </CircleMarker>
+            );
+          })}
+
+          {destPoint && (
+            <CircleMarker
+              center={destPoint}
+              radius={8}
+              pathOptions={{ color: "#15803d", fillColor: "#15803d", fillOpacity: 1, weight: 2 }}
+            >
+              {destCode && (
+                <Tooltip permanent direction="top" offset={[0, -6]} className="route-map-country-label">
+                  {destCode}
+                </Tooltip>
+              )}
+              <Popup><strong>{destCoord.name}</strong> (destination warehouse)</Popup>
+            </CircleMarker>
+          )}
+        </MapContainer>
+      </div>
+      <div style={{ fontSize: 11, color: "var(--text-dim)", marginTop: 8, display: "flex", gap: 16, flexWrap: "wrap" }}>
+        <span><span style={dotStyle("#2563eb")} />Scheduled route</span>
+        {disruptedLegIds?.size > 0 && <span><span style={dotStyle("#c0291e")} />Disrupted leg</span>}
+        <span><span style={dotStyle("#15803d")} />Destination warehouse</span>
+      </div>
+    </div>
+  );
+}
