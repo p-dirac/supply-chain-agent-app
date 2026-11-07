@@ -94,6 +94,7 @@ class VendorCandidateOut(BaseModel):
 class DemandRecordOut(ORMBase):
     id: int
     product_id: int
+    warehouse_id: Optional[int] = None
     record_date: date
     qty_sold: int
 

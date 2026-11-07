@@ -134,6 +134,34 @@ PRODUCT_TEMPLATES = [
     ("Industrial Adhesive Tube", "Raw Materials"),
 ]
 
+# Newer product line stocked only at the two newer, single-warehouse
+# locations (Austin, TX and Columbia, SC) rather than round-robined across
+# the original two warehouses like PRODUCT_TEMPLATES above. Each entry is
+# (name, category, warehouse_name, cost_min, cost_max) — a tighter,
+# component-appropriate cost range instead of the generic $0.50-$120 spread
+# used for the original catalog, since a LiDAR unit and a servo motor don't
+# belong on the same price curve.
+NEW_PRODUCT_TEMPLATES = [
+    ("Microcontroller", "Electronics", "Austin, TX", 6, 28),
+    ("LiDAR Instrument", "Electronics", "Austin, TX", 180, 650),
+    ("Ultrasonic Sensor", "Electronics", "Austin, TX", 5, 22),
+    ("Inertial Measurement Unit", "Electronics", "Austin, TX", 22, 85),
+    ("DC Motor", "Hardware", "Austin, TX", 10, 45),
+    ("Infrared Sensor", "Electronics", "Columbia, SC", 6, 26),
+    ("Gyroscope", "Electronics", "Columbia, SC", 15, 60),
+    ("Solar Power Pack", "Electronics", "Columbia, SC", 45, 160),
+    ("3D-Printed Frame", "Raw Materials", "Columbia, SC", 12, 65),
+    ("Servo Motor", "Hardware", "Columbia, SC", 8, 38),
+]
+
+# An existing product stocked at BOTH original warehouses, on top of its
+# normal round-robin assignment — a simple, realistic example of a product
+# that lives in more than one location (e.g. a generic packaging material
+# that both distribution centers keep on hand, or the kind of item that
+# ends up re-homed to the nearer warehouse after an alternate-route reroute
+# through the canal).
+DUAL_WAREHOUSE_PRODUCT_NAME = "Pallet Wrap"
+
 # Candidate shipping lanes into each destination warehouse. Each lane is one
 # carrier's cost/speed/reliability trade-off; the logistics agent scores
 # these and an LLM picks one whenever a purchase order is ready to ship.
@@ -152,6 +180,18 @@ ROUTE_TEMPLATES = {
         ("Port of Long Beach, CA", "FedEx Freight", 450, 260.0, 1.8, 0.92),
         ("Port of Long Beach, CA", "Old Dominion Freight", 450, 150.0, 4.5, 0.88),
         ("National DC, TX", "Schneider National", 1900, 520.0, 3.5, 0.89),
+    ],
+    "Austin, TX": [
+        ("Regional Hub, TX", "UPS Ground", 150, 85.0, 2.0, 0.96),
+        ("Regional Hub, TX", "FedEx Freight", 150, 125.0, 1.3, 0.93),
+        ("Regional Hub, TX", "YRC Freight", 150, 60.0, 3.5, 0.85),
+        ("National DC, OH", "Schneider National", 1750, 480.0, 3.5, 0.89),
+    ],
+    "Columbia, SC": [
+        ("Regional Hub, SC", "UPS Ground", 140, 80.0, 2.0, 0.96),
+        ("Regional Hub, SC", "FedEx Freight", 140, 120.0, 1.3, 0.93),
+        ("Regional Hub, SC", "Old Dominion Freight", 140, 65.0, 3.2, 0.87),
+        ("National DC, OH", "Schneider National", 650, 260.0, 2.0, 0.91),
     ],
 }
 
@@ -770,9 +810,13 @@ def seed():
         warehouses = [
             Warehouse(name="Main Distribution Center", location="Columbus, OH", latitude=39.96, longitude=-82.99),
             Warehouse(name="West Coast Hub", location="Reno, NV", latitude=39.53, longitude=-119.81),
+            Warehouse(name="Austin, TX", location="Austin, TX", latitude=30.27, longitude=-97.74),
+            Warehouse(name="Columbia, SC", location="Columbia, SC", latitude=34.00, longitude=-81.03),
         ]
         db.add_all(warehouses)
         db.flush()
+        warehouses_by_name_seed = {w.name: w for w in warehouses}
+        original_warehouses = [warehouses_by_name_seed["Main Distribution Center"], warehouses_by_name_seed["West Coast Hub"]]
 
         vendors = []
         for name in VENDOR_NAMES:
@@ -798,8 +842,18 @@ def seed():
             vendors.append(v)
         db.add_all(vendors)
         db.flush()
+        # The new warehouses (Austin, TX / Columbia, SC) only have domestic
+        # shipping lanes seeded in ROUTE_TEMPLATES below — no international
+        # lanes land there yet — so the new product line is sourced only
+        # from domestic vendors, to avoid handing the agent a PO it can
+        # never ship (the same "no candidate shipping routes" dead end
+        # fixed earlier for the original two warehouses). Domestic vendors
+        # are exactly the first len(VENDOR_NAMES) entries, since OVERSEAS_VENDORS
+        # are appended after them above.
+        domestic_vendors = vendors[:len(VENDOR_NAMES)]
 
         products = []
+        product_warehouse_names = {}  # product name -> warehouse name, for the new single-warehouse product line
         for name, category in PRODUCT_TEMPLATES:
             unit_cost = round(random.uniform(0.5, 120), 2)
             product = Product(
@@ -811,6 +865,18 @@ def seed():
                 preferred_vendor_id=random.choice(vendors).id,
             )
             products.append(product)
+        for name, category, warehouse_name, cost_min, cost_max in NEW_PRODUCT_TEMPLATES:
+            unit_cost = round(random.uniform(cost_min, cost_max), 2)
+            product = Product(
+                sku=f"SKU-{fake.unique.random_number(digits=5)}",
+                name=name,
+                category=category,
+                unit_cost=unit_cost,
+                unit_price=round(unit_cost * random.uniform(1.3, 1.9), 2),
+                preferred_vendor_id=random.choice(domestic_vendors).id,
+            )
+            products.append(product)
+            product_warehouse_names[name] = warehouse_name
         db.add_all(products)
         db.flush()
 
@@ -830,9 +896,10 @@ def seed():
         for product in products:
             if product.id == no_sourcing_product_id:
                 continue
-            candidate_vendors = random.sample(vendors, k=random.choice([2, 3]))
+            vendor_pool = domestic_vendors if product.name in product_warehouse_names else vendors
+            candidate_vendors = random.sample(vendor_pool, k=random.choice([2, 3]))
             if product.preferred_vendor_id and product.preferred_vendor_id not in [v.id for v in candidate_vendors]:
-                candidate_vendors[0] = next(v for v in vendors if v.id == product.preferred_vendor_id)
+                candidate_vendors[0] = next(v for v in vendor_pool if v.id == product.preferred_vendor_id)
             for v in candidate_vendors:
                 cost_variance = random.uniform(0.85, 1.25)
                 db.add(VendorProduct(
@@ -956,9 +1023,24 @@ def seed():
                     db.add(RouteDisruption(route_id=route.id, disruption_id=event.id))
         db.commit()
 
-        # --- Inventory: make ~40% of products low-stock on purpose ---
+        # --- Inventory: make ~40% of products low-stock on purpose. Each
+        # product normally gets ONE inventory item (and so lives at exactly
+        # one warehouse): the original catalog round-robins across the two
+        # original warehouses as before, the newer product line goes
+        # straight to its designated warehouse (Austin or Columbia). The
+        # dual-warehouse product gets a SECOND inventory item at the other
+        # original warehouse, so it's genuinely stocked in two places —
+        # that's what lets the per-warehouse order-volume numbers on the
+        # Trends page actually differ by location for it. ---
+        inventory_items = []  # (product, warehouse, item) — used below to build per-location demand history
+        rr_idx = 0
         for i, product in enumerate(products):
-            warehouse = warehouses[i % len(warehouses)]
+            warehouse_name = product_warehouse_names.get(product.name)
+            if warehouse_name:
+                warehouse = warehouses_by_name_seed[warehouse_name]
+            else:
+                warehouse = original_warehouses[rr_idx % len(original_warehouses)]
+                rr_idx += 1
             reorder_point = random.randint(15, 60)
             reorder_qty = random.randint(80, 300)
             is_low = i % 5 < 2  # 2 of every 5 products start low on stock
@@ -972,18 +1054,38 @@ def seed():
                 reorder_qty=reorder_qty,
             )
             db.add(item)
+            inventory_items.append((product, warehouse, item))
+
+            if product.name == DUAL_WAREHOUSE_PRODUCT_NAME:
+                other_warehouse = next(w for w in original_warehouses if w.id != warehouse.id)
+                reorder_point2 = random.randint(15, 60)
+                reorder_qty2 = random.randint(80, 300)
+                qty_on_hand2 = random.randint(reorder_point2 + 20, reorder_point2 + 400)
+                item2 = InventoryItem(
+                    product_id=product.id,
+                    warehouse_id=other_warehouse.id,
+                    qty_on_hand=qty_on_hand2,
+                    qty_reserved=random.randint(0, min(10, qty_on_hand2)),
+                    reorder_point=reorder_point2,
+                    reorder_qty=reorder_qty2,
+                )
+                db.add(item2)
+                inventory_items.append((product, other_warehouse, item2))
         db.commit()
 
-        # --- 90 days of demand history per product, with mild trend + noise ---
+        # --- 90 days of demand history, per inventory item (i.e. per
+        # product/warehouse pair) rather than per product, with mild trend +
+        # noise — so a product stocked at two warehouses gets independent
+        # demand history (and a warehouse_id) at each one. ---
         today = date.today()
-        for product in products:
+        for product, warehouse, item in inventory_items:
             base_rate = random.uniform(0.5, 8)
             trend = random.uniform(-0.01, 0.02)
             for d in range(90, 0, -1):
                 day = today - timedelta(days=d)
                 rate = max(base_rate * (1 + trend * (90 - d)), 0)
                 qty = max(int(random.gauss(rate, rate * 0.4 + 0.3)), 0)
-                db.add(DemandRecord(product_id=product.id, record_date=day, qty_sold=qty))
+                db.add(DemandRecord(product_id=product.id, warehouse_id=warehouse.id, record_date=day, qty_sold=qty))
         db.commit()
 
         # --- A couple of pre-existing purchase orders ---

@@ -180,15 +180,26 @@ class InventoryItem(Base):
 
 
 class DemandRecord(Base):
-    """Historical actual demand/sales, used as training signal for forecasting."""
+    """Historical actual demand/sales, used as training signal for forecasting.
+
+    `warehouse_id` records which warehouse the sale came out of. A product
+    can be stocked at more than one warehouse (one InventoryItem per
+    product/warehouse pair), so this is what lets demand — and the Trends
+    page's outbound-volume chart — be attributed to the right location
+    instead of guessed from the product alone. Nullable so older rows
+    written before this column existed (if any survive a migration rather
+    than a reseed) don't break.
+    """
     __tablename__ = "demand_records"
 
     id = Column(Integer, Identity(always=False), primary_key=True)
     product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
+    warehouse_id = Column(Integer, ForeignKey("warehouses.id"))
     record_date = Column(Date, nullable=False)
     qty_sold = Column(Integer, default=0)
 
     product = relationship("Product", back_populates="demand_records")
+    warehouse = relationship("Warehouse")
 
 
 class DemandForecast(Base):

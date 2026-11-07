@@ -2,19 +2,22 @@
 outbound order volume per warehouse, actual-vs-forecast sales volume, and bar
 charts of top-selling SKUs and transportation cost by carrier.
 
-Domain-model note: every product is stocked at exactly one warehouse in this
-app's current data model (one InventoryItem per product), so "which
-warehouse does this product's activity belong to" is answered by a simple
-product_id -> warehouse_id lookup via InventoryItem, used throughout this
-file. If a product ever gets stocked at more than one warehouse, that
-mapping would need to change (today it arbitrarily picks one).
+Domain-model note: a product can be stocked at more than one warehouse (one
+InventoryItem row per product/warehouse pair), so "which warehouse does this
+activity belong to" is answered per-record, not per-product:
 
 - "Inbound order volume" = quantity ordered FROM vendors INTO a warehouse:
-  PurchaseOrderLine.qty, bucketed by the month the purchase order was
-  created, attributed to the warehouse that stocks the ordered product.
+  PurchaseOrderLine.qty for a PO's (single) Shipment, attributed to the
+  warehouse that shipment actually went to (Shipment.destination), bucketed
+  by the month it shipped (falling back to the PO's created-date for a
+  shipment with no ship_date set yet). A PO that hasn't been booked onto a
+  shipment yet has no destination recorded anywhere, so it isn't counted —
+  "inbound volume" here means freight actually moving toward a warehouse.
 - "Outbound order volume" = quantity sold OUT of a warehouse to customers:
   DemandRecord.qty_sold (the same actual-sales history the forecasting
-  agent trains on), bucketed by month, attributed the same way.
+  agent trains on), bucketed by month, using DemandRecord.warehouse_id
+  directly (set at the point of sale, so this is exact even for a product
+  stocked at multiple warehouses).
 """
 from datetime import date
 
@@ -23,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.models import (
-    Warehouse, Product, InventoryItem, PurchaseOrder, PurchaseOrderLine,
+    Warehouse, Product, PurchaseOrder, PurchaseOrderLine,
     DemandRecord, DemandForecast, Shipment,
 )
 from app.schemas.schemas import (
@@ -58,14 +61,6 @@ def _window_start(months: int) -> date:
     return date(y, m, 1)
 
 
-def _product_warehouse_map(db: Session) -> dict[int, int]:
-    """product_id -> warehouse_id, via each product's (first) inventory item."""
-    mapping: dict[int, int] = {}
-    for item in db.query(InventoryItem.product_id, InventoryItem.warehouse_id).all():
-        mapping.setdefault(item.product_id, item.warehouse_id)
-    return mapping
-
-
 @router.get("/order-volume", response_model=list[WarehouseOrderVolumeOut])
 def order_volume(months: int = Query(12, ge=1, le=60), db: Session = Depends(get_db)):
     """Inbound (ordered from vendors) vs. outbound (sold to customers) unit
@@ -75,34 +70,41 @@ def order_volume(months: int = Query(12, ge=1, le=60), db: Session = Depends(get
     labels = [_month_label(y, m) for y, m in buckets]
     index_of = {(y, m): i for i, (y, m) in enumerate(buckets)}
     start = _window_start(months)
-    prod_wh = _product_warehouse_map(db)
 
     warehouses = db.query(Warehouse).order_by(Warehouse.id).all()
+    wh_id_by_name = {w.name: w.id for w in warehouses}
     inbound = {w.id: [0] * len(buckets) for w in warehouses}
     outbound = {w.id: [0] * len(buckets) for w in warehouses}
 
-    po_rows = (
-        db.query(PurchaseOrderLine.product_id, PurchaseOrderLine.qty, PurchaseOrder.created_at)
-        .join(PurchaseOrder, PurchaseOrder.id == PurchaseOrderLine.purchase_order_id)
-        .filter(PurchaseOrder.created_at >= start)
+    # Inbound: each PO's (single) shipment carries the real destination
+    # warehouse, which correctly handles a product stocked at more than one
+    # location — unlike guessing from the product alone.
+    shipment_rows = (
+        db.query(Shipment.destination, Shipment.ship_date, PurchaseOrder.created_at, PurchaseOrderLine.qty)
+        .join(PurchaseOrder, PurchaseOrder.id == Shipment.purchase_order_id)
+        .join(PurchaseOrderLine, PurchaseOrderLine.purchase_order_id == PurchaseOrder.id)
         .all()
     )
-    for product_id, qty, created_at in po_rows:
-        wh_id = prod_wh.get(product_id)
-        key = (created_at.year, created_at.month)
+    for destination, ship_date, po_created_at, qty in shipment_rows:
+        effective_date = ship_date or (po_created_at.date() if po_created_at else None)
+        if effective_date is None or effective_date < start:
+            continue
+        wh_id = wh_id_by_name.get(destination)
+        key = (effective_date.year, effective_date.month)
         if wh_id in inbound and key in index_of:
             inbound[wh_id][index_of[key]] += qty or 0
 
+    # Outbound: DemandRecord.warehouse_id is set at the point of sale, so no
+    # guessing needed even for a multi-warehouse product.
     demand_rows = (
-        db.query(DemandRecord.product_id, DemandRecord.qty_sold, DemandRecord.record_date)
+        db.query(DemandRecord.warehouse_id, DemandRecord.qty_sold, DemandRecord.record_date)
         .filter(DemandRecord.record_date >= start)
         .all()
     )
-    for product_id, qty_sold, record_date in demand_rows:
-        wh_id = prod_wh.get(product_id)
+    for warehouse_id, qty_sold, record_date in demand_rows:
         key = (record_date.year, record_date.month)
-        if wh_id in outbound and key in index_of:
-            outbound[wh_id][index_of[key]] += qty_sold or 0
+        if warehouse_id in outbound and key in index_of:
+            outbound[warehouse_id][index_of[key]] += qty_sold or 0
 
     return [
         WarehouseOrderVolumeOut(

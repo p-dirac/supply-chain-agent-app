@@ -139,7 +139,10 @@ def simulate_monthly_sales(db: Session, sim_date: date) -> list[dict]:
         if reduced_qty <= 0:
             continue
         item.qty_on_hand = max(0, qty_before - reduced_qty)
-        db.add(DemandRecord(product_id=item.product_id, record_date=sim_date, qty_sold=reduced_qty))
+        db.add(DemandRecord(
+            product_id=item.product_id, warehouse_id=item.warehouse_id,
+            record_date=sim_date, qty_sold=reduced_qty,
+        ))
 
         product = products_by_id.get(item.product_id)
         results.append(
