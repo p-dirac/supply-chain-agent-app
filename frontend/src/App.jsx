@@ -5,6 +5,7 @@ import ProcurementPage from "./pages/ProcurementPage.jsx";
 import ShipmentsPage from "./pages/ShipmentsPage.jsx";
 import RoutesPage from "./pages/RoutesPage.jsx";
 import AgentsPage from "./pages/AgentsPage.jsx";
+import TrendsPage from "./pages/TrendsPage.jsx";
 
 const NAV_ITEMS = [
   { to: "/", label: "Dashboard", end: true },
@@ -12,6 +13,7 @@ const NAV_ITEMS = [
   { to: "/procurement", label: "Procurement" },
   { to: "/shipments", label: "Shipments" },
   { to: "/routes", label: "Routes" },
+  { to: "/trends", label: "Trends" },
   { to: "/agents", label: "Agent Workflow" },
 ];
 
@@ -46,6 +48,7 @@ export default function App() {
           <Route path="/procurement" element={<ProcurementPage />} />
           <Route path="/shipments" element={<ShipmentsPage />} />
           <Route path="/routes" element={<RoutesPage />} />
+          <Route path="/trends" element={<TrendsPage />} />
           <Route path="/agents" element={<AgentsPage />} />
         </Routes>
       </main>

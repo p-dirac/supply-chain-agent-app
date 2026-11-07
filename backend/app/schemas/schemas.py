@@ -427,3 +427,49 @@ class DashboardKPIs(BaseModel):
     shipments_in_transit: int
     shipments_delayed: int
     inventory_value: float
+
+
+class CatalogStats(BaseModel):
+    """Counts of the master/reference data set up when the database was
+    seeded (vendors, products, warehouses, ...) — looked up live from the
+    DB on every request rather than hardcoded, so it always reflects
+    whatever is actually in the database, even after a reseed.
+    """
+    vendor_count: int
+    product_count: int
+    warehouse_count: int
+    vendor_sourcing_option_count: int
+    shipping_route_count: int
+
+
+# ---------- Trends ----------
+
+class WarehouseOrderVolumeOut(BaseModel):
+    warehouse_id: int
+    warehouse_name: str
+    months: list[str]
+    inbound_volume: list[int]
+    outbound_volume: list[int]
+
+
+class SalesForecastPointOut(BaseModel):
+    month: str
+    actual_volume: int
+    forecast_volume: float
+
+
+class SalesForecastOut(BaseModel):
+    months: list[str]
+    points: list[SalesForecastPointOut]
+
+
+class TopSkuOut(BaseModel):
+    product_id: int
+    sku: str
+    product_name: str
+    volume: int
+
+
+class CarrierCostOut(BaseModel):
+    carrier: str
+    total_cost: float

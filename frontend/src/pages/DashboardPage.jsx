@@ -3,6 +3,7 @@ import { api } from "../api/client.js";
 
 export default function DashboardPage() {
   const [kpis, setKpis] = useState(null);
+  const [catalogStats, setCatalogStats] = useState(null);
   const [runs, setRuns] = useState([]);
   const [error, setError] = useState(null);
 
@@ -12,9 +13,10 @@ export default function DashboardPage() {
 
   function load() {
     setError(null);
-    Promise.all([api.getKpis(), api.listRuns()])
-      .then(([k, r]) => {
+    Promise.all([api.getKpis(), api.getCatalogStats(), api.listRuns()])
+      .then(([k, c, r]) => {
         setKpis(k);
+        setCatalogStats(c);
         setRuns(r.slice(0, 5));
       })
       .catch((e) => setError(e.message));
@@ -25,6 +27,25 @@ export default function DashboardPage() {
       <h1>Dashboard</h1>
       <p className="page-subtitle">Live snapshot of inventory, procurement, and shipping health.</p>
       {error && <div className="error-banner">{error}</div>}
+
+      {catalogStats && (
+        <div className="panel" style={{ marginBottom: 16 }}>
+          <div className="flex-row">
+            <h2>Catalog</h2>
+          </div>
+          <p style={{ fontSize: 12.5, color: "var(--text-dim)", margin: "-4px 0 10px" }}>
+            Reference data set up in the database — vendors, products, warehouses, and the sourcing/shipping options
+            between them. Counted live from the database, so this updates automatically if the data changes.
+          </p>
+          <div className="kpi-grid">
+            <Kpi label="Vendors" value={catalogStats.vendor_count} />
+            <Kpi label="Products" value={catalogStats.product_count} />
+            <Kpi label="Warehouses" value={catalogStats.warehouse_count} />
+            <Kpi label="Vendor sourcing options" value={catalogStats.vendor_sourcing_option_count} />
+            <Kpi label="Candidate shipping routes" value={catalogStats.shipping_route_count} />
+          </div>
+        </div>
+      )}
 
       {kpis && (
         <div className="kpi-grid">

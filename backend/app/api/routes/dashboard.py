@@ -2,10 +2,28 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
-from app.models import InventoryItem, Product, PurchaseOrder, POStatus, ApprovalRequest, ApprovalStatus, Shipment, ShipmentStatus
-from app.schemas.schemas import DashboardKPIs
+from app.models import (
+    InventoryItem, Product, PurchaseOrder, POStatus, ApprovalRequest, ApprovalStatus, Shipment, ShipmentStatus,
+    Vendor, Warehouse, VendorProduct, ShippingRoute,
+)
+from app.schemas.schemas import DashboardKPIs, CatalogStats
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
+
+
+@router.get("/catalog-stats", response_model=CatalogStats)
+def catalog_stats(db: Session = Depends(get_db)):
+    """Counts of the reference data set up when the database was seeded.
+    Computed live (COUNT(*) on each table) rather than hardcoded, so it
+    stays correct even if someone reseeds with a different mix later.
+    """
+    return CatalogStats(
+        vendor_count=db.query(Vendor).count(),
+        product_count=db.query(Product).count(),
+        warehouse_count=db.query(Warehouse).count(),
+        vendor_sourcing_option_count=db.query(VendorProduct).count(),
+        shipping_route_count=db.query(ShippingRoute).count(),
+    )
 
 
 @router.get("/kpis", response_model=DashboardKPIs)

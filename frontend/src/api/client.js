@@ -22,6 +22,13 @@ async function request(path, options = {}) {
 export const api = {
   // Dashboard
   getKpis: () => request("/dashboard/kpis"),
+  getCatalogStats: () => request("/dashboard/catalog-stats"),
+
+  // Trends
+  getOrderVolume: (months) => request(`/trends/order-volume?months=${months}`),
+  getSalesForecast: (months) => request(`/trends/sales-forecast?months=${months}`),
+  getTopSkus: (months) => request(`/trends/top-skus?months=${months}`),
+  getTransportationCost: (months) => request(`/trends/transportation-cost?months=${months}`),
 
   // Inventory
   listInventory: (lowStockOnly = false) =>
