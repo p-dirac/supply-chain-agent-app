@@ -609,6 +609,78 @@ INTERNATIONAL_ROUTES = [
             leg(RouteLegType.last_mile, "NY/NJ → Main Distribution Center", "United States", "Last-mile trucking", 1, 40.3, -78.0),
         ],
     },
+    # ---- Austin, TX / Columbia, SC lanes: overseas sourcing for the newer
+    # product line. Austin gets an Asia lane (China, matching Shenzhen
+    # Precision Components — a natural fit for the electronics it ships)
+    # plus a South America reroute option (Chile) that lands at the SAME
+    # Gulf port, Houston, as the Main Distribution Center's canal lane
+    # above — a concrete version of "a canal reroute lands at the nearest
+    # warehouse" (Houston is ~2.5hrs from Austin, vs. hauling it on to Ohio).
+    # Columbia gets a Europe lane (Germany, matching EuroTech Fasteners
+    # GmbH) plus an Asia reroute option (Vietnam) via Panama into
+    # Charleston, SC, the real deep-water port nearest Columbia. ----
+    {
+        "key": "china_austin_houston",
+        "origin": "Port of Ningbo", "origin_country": "China", "origin_region": "Asia",
+        "destination": "Austin, TX", "carrier": "OOCL", "mode": "ocean",
+        "distance_km": 21700, "cost": 2600.0, "avg_transit_days": 29.5, "reliability_score": 0.82,
+        "legs": [
+            leg(RouteLegType.factory_pickup, "Shenzhen, China", "China", "Factory pickup & consolidation", 1, 22.54, 114.06),
+            leg(RouteLegType.trucking, "Shenzhen → Ningbo", "China", "Inland trucking to port", 2, 26.5, 118.0, alt_mode="rail", alt_days=3),
+            leg(RouteLegType.port, "Port of Ningbo", "China", "Export customs & vessel loading", 1, 29.87, 121.54),
+            leg(RouteLegType.ocean, "Pacific Ocean crossing", None, "Pacific leg to the canal", 11, 15.0, -150.0),
+            leg(RouteLegType.canal, "Panama Canal", "Panama", "Canal transit", 1, 9.08, -79.68, alt_mode="air", alt_days=2),
+            leg(RouteLegType.ocean, "Gulf of Mexico crossing", None, "Leg to the Gulf Coast", 11, 21.0, -90.0),
+            leg(RouteLegType.port, "Port of Houston, TX", "United States", "Import customs & unloading", 2, 29.73, -95.26),
+            leg(RouteLegType.last_mile, "Houston → Austin, TX", "United States", "Last-mile trucking", 1, 30.0, -96.5),
+        ],
+    },
+    {
+        "key": "chile_austin_houston_alt",
+        "origin": "Port of Valparaíso", "origin_country": "Chile", "origin_region": "South America",
+        "destination": "Austin, TX", "carrier": "CMA CGM", "mode": "ocean",
+        "distance_km": 11300, "cost": 2000.0, "avg_transit_days": 19.5, "reliability_score": 0.83,
+        "legs": [
+            leg(RouteLegType.factory_pickup, "Santiago, Chile", "Chile", "Factory pickup", 1, -33.45, -70.67),
+            leg(RouteLegType.trucking, "Santiago → Valparaíso", "Chile", "Inland trucking to port", 1, -33.1, -71.2, alt_mode="rail", alt_days=1.5),
+            leg(RouteLegType.port, "Port of Valparaíso", "Chile", "Export customs & vessel loading", 1, -33.05, -71.62),
+            leg(RouteLegType.ocean, "Pacific crossing to the canal", None, "Pacific leg north to the canal", 6, -10.0, -82.0),
+            leg(RouteLegType.canal, "Panama Canal", "Panama", "Canal transit", 1, 9.08, -79.68, alt_mode="air", alt_days=2),
+            leg(RouteLegType.ocean, "Gulf of Mexico crossing", None, "Leg to the Gulf Coast", 7, 21.0, -90.0),
+            leg(RouteLegType.port, "Port of Houston, TX", "United States", "Import customs & unloading", 2, 29.73, -95.26),
+            leg(RouteLegType.last_mile, "Houston → Austin, TX", "United States", "Last-mile trucking", 1, 30.0, -96.5),
+        ],
+    },
+    {
+        "key": "germany_columbia_charleston",
+        "origin": "Port of Hamburg", "origin_country": "Germany", "origin_region": "Europe",
+        "destination": "Columbia, SC", "carrier": "Hapag-Lloyd", "mode": "ocean",
+        "distance_km": 7500, "cost": 1650.0, "avg_transit_days": 12.5, "reliability_score": 0.93,
+        "legs": [
+            leg(RouteLegType.factory_pickup, "Stuttgart, Germany", "Germany", "Factory pickup", 1, 48.78, 9.18),
+            leg(RouteLegType.trucking, "Stuttgart → Hamburg", "Germany", "Inland trucking to port", 1, 51.5, 9.5, alt_mode="rail", alt_days=1.5),
+            leg(RouteLegType.port, "Port of Hamburg", "Germany", "Export customs & vessel loading", 1, 53.55, 9.99),
+            leg(RouteLegType.ocean, "Atlantic Ocean crossing", None, "Trans-Atlantic ocean leg", 7, 40.0, -35.0),
+            leg(RouteLegType.port, "Port of Charleston, SC", "United States", "Import customs & unloading", 1, 32.78, -79.93),
+            leg(RouteLegType.last_mile, "Charleston → Columbia, SC", "United States", "Last-mile trucking", 1, 33.4, -80.5),
+        ],
+    },
+    {
+        "key": "vietnam_columbia_charleston_alt",
+        "origin": "Port of Hai Phong", "origin_country": "Vietnam", "origin_region": "Asia",
+        "destination": "Columbia, SC", "carrier": "Wan Hai Lines", "mode": "ocean",
+        "distance_km": 19500, "cost": 2650.0, "avg_transit_days": 31.0, "reliability_score": 0.80,
+        "legs": [
+            leg(RouteLegType.factory_pickup, "Hanoi, Vietnam", "Vietnam", "Factory pickup & consolidation", 1, 21.03, 105.85),
+            leg(RouteLegType.trucking, "Hanoi → Hai Phong", "Vietnam", "Inland trucking to port", 1, 20.86, 106.68),
+            leg(RouteLegType.port, "Port of Hai Phong", "Vietnam", "Export customs & vessel loading", 1, 20.86, 106.68),
+            leg(RouteLegType.ocean, "Pacific Ocean crossing", None, "Pacific leg to the canal", 13, 10.0, -140.0),
+            leg(RouteLegType.canal, "Panama Canal", "Panama", "Canal transit", 1, 9.08, -79.68, alt_mode="air", alt_days=2),
+            leg(RouteLegType.ocean, "Caribbean crossing", None, "Leg to the Southeast US coast", 3, 20.0, -75.0),
+            leg(RouteLegType.port, "Port of Charleston, SC", "United States", "Import customs & unloading", 2, 32.78, -79.93),
+            leg(RouteLegType.last_mile, "Charleston → Columbia, SC", "United States", "Last-mile trucking", 1, 33.4, -80.5),
+        ],
+    },
 ]
 
 # ---------------------------------------------------------------------------
@@ -842,15 +914,23 @@ def seed():
             vendors.append(v)
         db.add_all(vendors)
         db.flush()
-        # The new warehouses (Austin, TX / Columbia, SC) only have domestic
-        # shipping lanes seeded in ROUTE_TEMPLATES below — no international
-        # lanes land there yet — so the new product line is sourced only
-        # from domestic vendors, to avoid handing the agent a PO it can
-        # never ship (the same "no candidate shipping routes" dead end
-        # fixed earlier for the original two warehouses). Domestic vendors
-        # are exactly the first len(VENDOR_NAMES) entries, since OVERSEAS_VENDORS
-        # are appended after them above.
+        # Domestic vendors are exactly the first len(VENDOR_NAMES) entries,
+        # since OVERSEAS_VENDORS are appended after them above.
         domestic_vendors = vendors[:len(VENDOR_NAMES)]
+        vendors_by_name = {v.name: v for v in vendors}
+        # The new product line can only be sourced from a vendor whose
+        # region actually has a shipping lane into ITS warehouse (see the
+        # new INTERNATIONAL_ROUTES entries above) — otherwise the agent
+        # would draft a PO it can never ship, the same "no candidate
+        # shipping routes" dead end fixed earlier for the original two
+        # warehouses. Austin, TX only has Asia (China) and South America
+        # (Chile) lanes; Columbia, SC only has Europe (Germany) and Asia
+        # (Vietnam) lanes — every domestic vendor can ship to any warehouse
+        # on a plain truck route, so they're always included too.
+        warehouse_vendor_pools = {
+            "Austin, TX": domestic_vendors + [vendors_by_name["Shenzhen Precision Components"], vendors_by_name["Andes Materials S.A."]],
+            "Columbia, SC": domestic_vendors + [vendors_by_name["EuroTech Fasteners GmbH"], vendors_by_name["Hanoi Textile & Hardware Co."]],
+        }
 
         products = []
         product_warehouse_names = {}  # product name -> warehouse name, for the new single-warehouse product line
@@ -873,7 +953,7 @@ def seed():
                 category=category,
                 unit_cost=unit_cost,
                 unit_price=round(unit_cost * random.uniform(1.3, 1.9), 2),
-                preferred_vendor_id=random.choice(domestic_vendors).id,
+                preferred_vendor_id=random.choice(warehouse_vendor_pools[warehouse_name]).id,
             )
             products.append(product)
             product_warehouse_names[name] = warehouse_name
@@ -896,7 +976,8 @@ def seed():
         for product in products:
             if product.id == no_sourcing_product_id:
                 continue
-            vendor_pool = domestic_vendors if product.name in product_warehouse_names else vendors
+            wh_name = product_warehouse_names.get(product.name)
+            vendor_pool = warehouse_vendor_pools[wh_name] if wh_name else vendors
             candidate_vendors = random.sample(vendor_pool, k=random.choice([2, 3]))
             if product.preferred_vendor_id and product.preferred_vendor_id not in [v.id for v in candidate_vendors]:
                 candidate_vendors[0] = next(v for v in vendor_pool if v.id == product.preferred_vendor_id)
