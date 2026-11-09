@@ -227,6 +227,14 @@ class PurchaseOrder(Base):
     vendor_id = Column(Integer, ForeignKey("vendors.id"), nullable=False)
     status = Column(Enum(POStatus), default=POStatus.draft)
     total_amount = Column(Float, default=0.0)
+    # The business date the order was placed, within the app's *simulated*
+    # calendar (the time evolver's Year/Month) — NOT when this row was
+    # actually written to the database. created_at below stays a real
+    # wall-clock timestamp (as a real app's audit trail should); order_date
+    # is what the Trends page and other "when did this happen in the
+    # business" views should read, so they keep advancing with "Next Month"
+    # instead of collapsing onto whatever day it actually is.
+    order_date = Column(Date)
     expected_date = Column(Date)
     created_by = Column(String(50), default="procurement_agent")
     agent_run_id = Column(Integer, ForeignKey("agent_runs.id"))

@@ -128,6 +128,7 @@ class PurchaseOrderOut(ORMBase):
     vendor_id: int
     status: str
     total_amount: float
+    order_date: Optional[date] = None
     expected_date: Optional[date] = None
     created_by: str
     agent_run_id: Optional[int] = None

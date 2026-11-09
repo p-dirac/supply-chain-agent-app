@@ -9,7 +9,7 @@ activity belong to" is answered per-record, not per-product:
 - "Inbound order volume" = quantity ordered FROM vendors INTO a warehouse:
   PurchaseOrderLine.qty for a PO's (single) Shipment, attributed to the
   warehouse that shipment actually went to (Shipment.destination), bucketed
-  by the month it shipped (falling back to the PO's created-date for a
+  by the month it shipped (falling back to the PO's order_date for a
   shipment with no ship_date set yet). A PO that hasn't been booked onto a
   shipment yet has no destination recorded anywhere, so it isn't counted —
   "inbound volume" here means freight actually moving toward a warehouse.
@@ -18,6 +18,16 @@ activity belong to" is answered per-record, not per-product:
   agent trains on), bucketed by month, using DemandRecord.warehouse_id
   directly (set at the point of sale, so this is exact even for a product
   stocked at multiple warehouses).
+
+Business dates vs. audit timestamps: every date bucketed here (ship_date,
+order_date, forecast_date, record_date) is a *business* date that tracks the
+app's simulated calendar (the time evolver's Year/Month, advanced via "Next
+Month"), not necessarily today's real date. PurchaseOrder.created_at is
+deliberately NOT used for bucketing — it's a real wall-clock audit timestamp
+(when the row was actually written), which is what a production app's audit
+trail should record, and it stays constant regardless of which simulated
+month an order conceptually belongs to. PurchaseOrder.order_date is the
+business-date counterpart that moves with the simulation.
 """
 from datetime import date
 
@@ -25,6 +35,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
+from app.agents import db_tools
 from app.models import (
     Warehouse, Product, PurchaseOrder, PurchaseOrderLine,
     DemandRecord, DemandForecast, Shipment,
@@ -37,9 +48,14 @@ from app.schemas.schemas import (
 router = APIRouter(prefix="/api/trends", tags=["trends"])
 
 
-def _month_buckets(months: int) -> list[tuple[int, int]]:
-    """Last `months` (year, month) pairs ending with the current month, oldest first."""
-    today = date.today()
+def _month_buckets(months: int, db: Session) -> list[tuple[int, int]]:
+    """Last `months` (year, month) pairs ending with the current *simulated*
+    month, oldest first. Anchored to the sim clock (not real today) so the
+    window lines up with the business dates everything below is bucketed by
+    — otherwise orders dated in a simulated month far from real "today"
+    would fall outside the window and simply vanish from the chart.
+    """
+    today = db_tools.current_sim_date(db)
     buckets = []
     y, m = today.year, today.month
     for _ in range(months):
@@ -55,8 +71,8 @@ def _month_label(y: int, m: int) -> str:
     return date(y, m, 1).strftime("%b %Y")
 
 
-def _window_start(months: int) -> date:
-    buckets = _month_buckets(months)
+def _window_start(months: int, db: Session) -> date:
+    buckets = _month_buckets(months, db)
     y, m = buckets[0]
     return date(y, m, 1)
 
@@ -66,10 +82,10 @@ def order_volume(months: int = Query(12, ge=1, le=60), db: Session = Depends(get
     """Inbound (ordered from vendors) vs. outbound (sold to customers) unit
     volume per warehouse, bucketed by month, for the last `months` months.
     """
-    buckets = _month_buckets(months)
+    buckets = _month_buckets(months, db)
     labels = [_month_label(y, m) for y, m in buckets]
     index_of = {(y, m): i for i, (y, m) in enumerate(buckets)}
-    start = _window_start(months)
+    start = _window_start(months, db)
 
     warehouses = db.query(Warehouse).order_by(Warehouse.id).all()
     wh_id_by_name = {w.name: w.id for w in warehouses}
@@ -80,13 +96,13 @@ def order_volume(months: int = Query(12, ge=1, le=60), db: Session = Depends(get
     # warehouse, which correctly handles a product stocked at more than one
     # location — unlike guessing from the product alone.
     shipment_rows = (
-        db.query(Shipment.destination, Shipment.ship_date, PurchaseOrder.created_at, PurchaseOrderLine.qty)
+        db.query(Shipment.destination, Shipment.ship_date, PurchaseOrder.order_date, PurchaseOrderLine.qty)
         .join(PurchaseOrder, PurchaseOrder.id == Shipment.purchase_order_id)
         .join(PurchaseOrderLine, PurchaseOrderLine.purchase_order_id == PurchaseOrder.id)
         .all()
     )
-    for destination, ship_date, po_created_at, qty in shipment_rows:
-        effective_date = ship_date or (po_created_at.date() if po_created_at else None)
+    for destination, ship_date, po_order_date, qty in shipment_rows:
+        effective_date = ship_date or po_order_date
         if effective_date is None or effective_date < start:
             continue
         wh_id = wh_id_by_name.get(destination)
@@ -123,10 +139,10 @@ def sales_forecast(months: int = Query(12, ge=1, le=60), db: Session = Depends(g
     """Actual sales volume vs. forecast volume, combined across all
     warehouses/products, bucketed by month, for the last `months` months.
     """
-    buckets = _month_buckets(months)
+    buckets = _month_buckets(months, db)
     labels = [_month_label(y, m) for y, m in buckets]
     index_of = {(y, m): i for i, (y, m) in enumerate(buckets)}
-    start = _window_start(months)
+    start = _window_start(months, db)
 
     actual = [0] * len(buckets)
     for qty_sold, record_date in (
@@ -160,7 +176,7 @@ def sales_forecast(months: int = Query(12, ge=1, le=60), db: Session = Depends(g
 @router.get("/top-skus", response_model=list[TopSkuOut])
 def top_skus(months: int = Query(12, ge=1, le=60), limit: int = Query(5, ge=1, le=50), db: Session = Depends(get_db)):
     """Top-selling SKUs by total units sold, over the last `months` months."""
-    start = _window_start(months)
+    start = _window_start(months, db)
     totals: dict[int, int] = {}
     for product_id, qty_sold in (
         db.query(DemandRecord.product_id, DemandRecord.qty_sold)
@@ -186,17 +202,17 @@ def top_skus(months: int = Query(12, ge=1, le=60), limit: int = Query(5, ge=1, l
 def transportation_cost(months: int = Query(12, ge=1, le=60), db: Session = Depends(get_db)):
     """Total shipping cost by carrier, over the last `months` months, based
     on each shipment's ship date (falling back to its purchase order's
-    created date for shipments not yet dispatched).
+    business order_date for shipments not yet dispatched).
     """
-    start = _window_start(months)
+    start = _window_start(months, db)
     totals: dict[str, float] = {}
     rows = (
-        db.query(Shipment.carrier, Shipment.cost, Shipment.ship_date, PurchaseOrder.created_at)
+        db.query(Shipment.carrier, Shipment.cost, Shipment.ship_date, PurchaseOrder.order_date)
         .outerjoin(PurchaseOrder, PurchaseOrder.id == Shipment.purchase_order_id)
         .all()
     )
-    for carrier, cost, ship_date, po_created_at in rows:
-        effective_date = ship_date or (po_created_at.date() if po_created_at else None)
+    for carrier, cost, ship_date, po_order_date in rows:
+        effective_date = ship_date or po_order_date
         if effective_date is None or effective_date < start:
             continue
         name = carrier or "Unknown"

@@ -1173,7 +1173,7 @@ def seed():
         vendor_a, vendor_b = vendors[0], vendors[1]
         po1 = PurchaseOrder(
             vendor_id=vendor_a.id, status=POStatus.sent,
-            expected_date=today + timedelta(days=4), created_by="user",
+            order_date=today, expected_date=today + timedelta(days=4), created_by="user",
         )
         db.add(po1)
         db.flush()

@@ -17,6 +17,7 @@ class LowStockItem(TypedDict):
 class ForecastResult(TypedDict):
     product_id: int
     sku: str
+    product_name: str
     predicted_qty: float
     confidence: float
     method: str

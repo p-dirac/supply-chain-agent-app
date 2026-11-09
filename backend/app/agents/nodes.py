@@ -56,6 +56,7 @@ def forecasting_node(state: GraphState) -> GraphState:
                         '"rationale": "<one sentence>"}'
                     ),
                     user_prompt=(
+                        f"Product: {item['product_name']}\n"
                         f"SKU: {item['sku']}\n"
                         f"Recent 30-day avg daily demand: {stats['recent_avg']}\n"
                         f"Prior period avg daily demand: {stats['older_avg']}\n"
@@ -78,6 +79,7 @@ def forecasting_node(state: GraphState) -> GraphState:
                 forecasts.append({
                     "product_id": item["product_id"],
                     "sku": item["sku"],
+                    "product_name": item["product_name"],
                     "predicted_qty": forecast_row.predicted_qty,
                     "confidence": forecast_row.confidence,
                     "method": forecast_row.method,
@@ -95,6 +97,7 @@ def forecasting_node(state: GraphState) -> GraphState:
                 forecasts.append({
                     "product_id": item["product_id"],
                     "sku": item["sku"],
+                    "product_name": item["product_name"],
                     "predicted_qty": forecast_row.predicted_qty,
                     "confidence": forecast_row.confidence,
                     "method": forecast_row.method,
@@ -104,7 +107,7 @@ def forecasting_node(state: GraphState) -> GraphState:
 
         if forecasts:
             lines = "\n".join(
-                f"- {f['sku']}: predicted demand {f['predicted_qty']} units over 30 days "
+                f"- {f['product_name']} ({f['sku']}): predicted demand {f['predicted_qty']} units over 30 days "
                 f"(confidence {int(f['confidence'] * 100)}%, "
                 f"{'AI-adjusted from a ' + str(f['baseline_qty']) + '-unit baseline' if f['ai_adjusted'] else 'deterministic baseline'})"
                 for f in forecasts
@@ -311,7 +314,7 @@ def procurement_node(state: GraphState) -> GraphState:
                     "unit_cost": unit_cost, "warehouse_id": item["warehouse_id"],
                 })
             total_amount = sum(l["qty"] * l["unit_cost"] for l in lines)
-            expected_date = date.today() + timedelta(days=lead_time_days)
+            expected_date = db_tools.current_sim_date(db) + timedelta(days=lead_time_days)
             # Simplification: a draft PO ships to a single destination
             # warehouse, so use the first line's warehouse for the whole PO.
             destination_warehouse_id = lines[0]["warehouse_id"] if lines else None

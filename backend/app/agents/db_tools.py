@@ -37,7 +37,36 @@ from app.models import (
     AgentMessage,
     ApprovalRequest,
     ApprovalStatus,
+    SimulationClock,
 )
+
+
+def current_sim_date(db: Session) -> date:
+    """The current *simulated* calendar date — the time evolver's Year/Month
+    (day fixed at 1; only month-level granularity is tracked), not real
+    wall-clock time. Used for business dates that should move with "Next
+    Month" (a PO's order/expected date, a shipment's ship date, a
+    forecast's forecast date) so the Trends page's monthly buckets stay
+    meaningful even when several simulated months are advanced within one
+    real sitting — without that, every order placed in the same real
+    session would land in the same real-world month regardless of which
+    simulated month it was actually placed in.
+
+    This intentionally does NOT touch `created_at`/`updated_at` columns
+    anywhere — those stay real wall-clock timestamps, which is what a real
+    production app's audit trail should record (when the row was actually
+    written), as distinct from the simulated business calendar this
+    function reads.
+
+    Read-only: if the clock hasn't been started yet, this matches
+    `simulation.start_simulation`'s own default (today's real date) without
+    creating a row, so behavior is identical to today's until "Next Month"
+    is first advanced.
+    """
+    clock = db.get(SimulationClock, "singleton")
+    if clock is None:
+        return date.today()
+    return date(clock.year, clock.month, 1)
 
 settings = get_settings()
 
@@ -154,7 +183,7 @@ def save_forecast(
 ) -> DemandForecast:
     forecast = DemandForecast(
         product_id=product_id,
-        forecast_date=date.today(),
+        forecast_date=current_sim_date(db),
         horizon_days=horizon_days,
         predicted_qty=predicted_qty,
         confidence=confidence,
@@ -252,6 +281,7 @@ def create_draft_purchase_order(db: Session, run_id: int, vendor_id: int, lines:
         vendor_id=vendor_id,
         status=POStatus.pending_approval,
         total_amount=total,
+        order_date=current_sim_date(db),
         expected_date=expected_date,
         created_by="procurement_agent",
         agent_run_id=run_id,
@@ -496,7 +526,7 @@ def create_shipment_for_po(
     disruption-driven reroute, and `scheduled_route_id`/`reroute_reason`
     record that for the Shipments page to show both lanes and explain why.
     """
-    ship_date = ship_date or date.today()
+    ship_date = ship_date or current_sim_date(db)
     transit_days = route.get("effective_transit_days", route["avg_transit_days"])
     cost = route.get("effective_cost", route["cost"])
     eta = ship_date + timedelta(days=round(transit_days))

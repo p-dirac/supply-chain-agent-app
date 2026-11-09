@@ -8,6 +8,8 @@ export default function InventoryPage() {
   const [expandedProductId, setExpandedProductId] = useState(null);
   const [vendorOptions, setVendorOptions] = useState({}); // productId -> candidates[] | "loading" | "error"
   const [warehousesById, setWarehousesById] = useState({});
+  const [sortKey, setSortKey] = useState(null); // "product" | "warehouse" | "available" | null
+  const [sortDir, setSortDir] = useState("asc"); // "asc" | "desc"
 
   useEffect(() => {
     load();
@@ -22,6 +24,38 @@ export default function InventoryPage() {
   function load() {
     setError(null);
     api.listInventory(lowStockOnly).then(setItems).catch((e) => setError(e.message));
+  }
+
+  function toggleSort(key) {
+    if (sortKey === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir("asc");
+    }
+  }
+
+  function sortIndicator(key) {
+    if (sortKey !== key) return null;
+    return <span style={{ marginLeft: 4 }}>{sortDir === "asc" ? "▲" : "▼"}</span>;
+  }
+
+  function sortedItems() {
+    if (!sortKey) return items;
+    const withKeys = items.map((it) => ({
+      it,
+      product: (it.product?.name || "").toLowerCase(),
+      warehouse: (warehousesById[it.warehouse_id] || "").toLowerCase(),
+      available: it.qty_on_hand - it.qty_reserved,
+    }));
+    withKeys.sort((a, b) => {
+      let cmp;
+      if (sortKey === "product") cmp = a.product.localeCompare(b.product);
+      else if (sortKey === "warehouse") cmp = a.warehouse.localeCompare(b.warehouse);
+      else cmp = a.available - b.available;
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+    return withKeys.map((w) => w.it);
   }
 
   function toggleSuppliers(productId) {
@@ -69,15 +103,35 @@ export default function InventoryPage() {
               <table>
                 <thead>
                   <tr>
-                    <th>SKU</th><th>Product</th><th>Warehouse</th>
+                    <th>SKU</th>
+                    <th
+                      onClick={() => toggleSort("product")}
+                      style={{ cursor: "pointer", userSelect: "none" }}
+                      title="Click to sort by product name"
+                    >
+                      Product{sortIndicator("product")}
+                    </th>
+                    <th
+                      onClick={() => toggleSort("warehouse")}
+                      style={{ cursor: "pointer", userSelect: "none" }}
+                      title="Click to sort by warehouse name"
+                    >
+                      Warehouse{sortIndicator("warehouse")}
+                    </th>
                     <th title="Units physically in the warehouse right now">On hand</th>
                     <th title="Already committed to open orders and not sellable/shippable">Reserved</th>
-                    <th title="On hand minus Reserved — what's actually free to sell/ship; compared to Reorder pt. to flag low stock">Available</th>
+                    <th
+                      onClick={() => toggleSort("available")}
+                      style={{ cursor: "pointer", userSelect: "none" }}
+                      title="On hand minus Reserved — what's actually free to sell/ship; compared to Reorder pt. to flag low stock. Click to sort."
+                    >
+                      Available{sortIndicator("available")}
+                    </th>
                     <th>Reorder pt.</th><th>Status</th><th></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((it) => {
+                  {sortedItems().map((it) => {
                     const available = it.qty_on_hand - it.qty_reserved;
                     const low = available <= it.reorder_point;
                     const productId = it.product?.id;

@@ -14,7 +14,7 @@ const NAV_ITEMS = [
   { to: "/shipments", label: "Shipments" },
   { to: "/routes", label: "Routes" },
   { to: "/trends", label: "Trends" },
-  { to: "/agents", label: "Agent Workflow" },
+  { to: "/agents", label: "Workflow" },
 ];
 
 export default function App() {

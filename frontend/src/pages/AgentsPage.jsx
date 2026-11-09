@@ -338,7 +338,7 @@ export default function AgentsPage() {
 
   return (
     <div>
-      <h1>Agent Workflow</h1>
+      <h1>Workflow</h1>
       <p className="page-subtitle">
         LangGraph pipeline — forecasting → supplier scoring → procurement → logistics →
         supervisor — reasoning narrated by a local qwen2.5:7b model via Ollama. Each low-stock

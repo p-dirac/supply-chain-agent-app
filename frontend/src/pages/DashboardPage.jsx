@@ -65,7 +65,7 @@ export default function DashboardPage() {
           <button className="secondary" onClick={load}>Refresh</button>
         </div>
         {runs.length === 0 ? (
-          <div className="empty-state">No agent runs yet — trigger one from the Agent Workflow page.</div>
+          <div className="empty-state">No agent runs yet — trigger one from the Workflow page.</div>
         ) : (
           <table>
             <thead>
