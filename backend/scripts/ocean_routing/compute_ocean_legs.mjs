@@ -24,6 +24,33 @@ if (!inputPath || !outputPath) {
   process.exit(1);
 }
 
+// findOceanPath avoids land, but its A* grid search isn't told that a
+// container ship won't run a trans-Pacific lane up through the Bering
+// Strait and across the Arctic just because that's technically all water
+// — for a long east-west crossing (e.g. Vietnam -> Panama) this can come
+// back as a "shorter" grid path that loops up near the pole. A real
+// shipping lane never strays much higher in latitude than whichever
+// endpoint is already furthest from the equator, and it isn't dramatically
+// longer than the great-circle distance between its endpoints (coastline
+// detours add maybe 10-40%, not multiples). A path that fails either check
+// is discarded — the caller already treats a null result as "couldn't
+// compute", falling back to the original hand-authored distance/waypoints,
+// so this is a strictly-safer outcome than plotting a nonsensical route.
+const MAX_LAT_EXCURSION_DEG = 35; // beyond the higher of the two endpoint latitudes
+const MAX_LAT_ABS_DEG = 60; // hard ceiling regardless of endpoints
+const MAX_DISTANCE_RATIO = 2.5; // vs. great-circle endpoint distance
+
+function isPlausibleShippingPath(path, startLat, startLng, endLat, endLng, pathDistanceNm) {
+  const endpointMaxLat = Math.max(Math.abs(startLat), Math.abs(endLat));
+  for (const [, lat] of path) {
+    if (Math.abs(lat) > MAX_LAT_ABS_DEG) return false;
+    if (Math.abs(lat) > endpointMaxLat + MAX_LAT_EXCURSION_DEG) return false;
+  }
+  const greatCircleNm = haversineDistanceNm(startLat, startLng, endLat, endLng);
+  if (greatCircleNm > 0 && pathDistanceNm > greatCircleNm * MAX_DISTANCE_RATIO) return false;
+  return true;
+}
+
 const requests = JSON.parse(readFileSync(inputPath, "utf8"));
 const results = {};
 
@@ -43,6 +70,11 @@ for (const req of requests) {
       const [lon1, lat1] = path[i - 1];
       const [lon2, lat2] = path[i];
       distanceNm += haversineDistanceNm(lat1, lon1, lat2, lon2);
+    }
+    if (!isPlausibleShippingPath(path, req.startLat, req.startLng, req.endLat, req.endLng, distanceNm)) {
+      console.error(`ocean path for ${req.key} looked implausible (polar detour or excessive length) — discarding.`);
+      results[req.key] = null;
+      continue;
     }
     // The raw ocean-grid path can have 1000+ points, which is far more
     // detail than a map polyline needs (and bloats the API response) — the
