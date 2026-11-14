@@ -163,7 +163,7 @@ button.danger { background: var(--bad); }
   font-weight: 700;
   letter-spacing: 0.3px;
   padding: 1px 5px;
-  background: rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.0);
 }
 .route-map-country-label::before { display: none; }
 
