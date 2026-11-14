@@ -95,8 +95,8 @@ function FitBounds({ points }) {
 }
 
 const dotStyle = (color) => ({
-  display: "inline-block", width: 2, height: 2, borderRadius: "50%",
-  background: color, marginRight: 0,
+  display: "inline-block", width: 9, height: 9, borderRadius: "50%",
+  background: color, marginRight: 5,
 });
 
 // Thickness (in px) of the drawn route line on the map. Tweak this to make
@@ -155,8 +155,8 @@ export default function RouteMap({ primaryLegs, destCoord, disruptedLegIds, orig
               <CircleMarker
                 key={l.id}
                 center={[l.latitude, l.longitude]}
-                radius={disrupted ? 7 : 5}
-                pathOptions={{ color, fillColor: color, fillOpacity: 0.9, weight: 2 }}
+                radius={disrupted ? 2 : 2}
+                pathOptions={{ color, fillColor: color, fillOpacity: 0.9, weight: 1 }}
               >
                 {isOrigin && originCode && (
                   <Tooltip permanent direction="top" offset={[0, -6]} className="route-map-country-label">
@@ -179,8 +179,8 @@ export default function RouteMap({ primaryLegs, destCoord, disruptedLegIds, orig
           {destPoint && (
             <CircleMarker
               center={destPoint}
-              radius={8}
-              pathOptions={{ color: "#15803d", fillColor: "#15803d", fillOpacity: 1, weight: 2 }}
+              radius={2}
+              pathOptions={{ color: "#15803d", fillColor: "#15803d", fillOpacity: 1, weight: 1 }}
             >
               {destCode && (
                 <Tooltip permanent direction="top" offset={[0, -6]} className="route-map-country-label">
