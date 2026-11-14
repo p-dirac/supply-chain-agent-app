@@ -165,6 +165,11 @@ function RunListEntry({ run, selected, onClick }) {
       <div style={{ fontSize: 11, color: "var(--text-dim)" }}>
         {run.id} · {new Date(run.started_at).toLocaleString()}
       </div>
+      {run.sim_date && (
+        <div style={{ fontSize: 10.5, color: "var(--text-dim)", opacity: 0.75 }}>
+          sim-date: {new Date(run.sim_date + "T00:00:00").toLocaleDateString()}
+        </div>
+      )}
     </button>
   );
 }
@@ -193,6 +198,12 @@ export default function AgentsPage() {
   const [ranThisMonth, setRanThisMonth] = useState(() => new Set());
   const [error, setError] = useState(null);
   const pollRef = useRef(null);
+
+  // Per-vendor checkbox state for the pending approval panel — keyed by
+  // approval id so a brand-new pending approval always starts every vendor
+  // checked (the default, "approve everything" stance), even if the
+  // previous approval left some unchecked.
+  const [approvalChecks, setApprovalChecks] = useState({ approvalId: null, checked: {} });
 
   const [warehousesByName, setWarehousesByName] = useState({});
   const [warehousesById, setWarehousesById] = useState({});
@@ -314,7 +325,14 @@ export default function AgentsPage() {
     try {
       const run = await api.triggerRun(goal, "manual");
       setTriggeringId(null);
-      setRanThisMonth((prev) => new Set(prev).add("sweep"));
+      // A full sweep covers every low-stock item in one pass, so grey out
+      // each item's individual "Run agent" button too, not just the sweep
+      // button itself.
+      setRanThisMonth((prev) => {
+        const next = new Set(prev).add("sweep");
+        for (const item of lowStock) next.add(item.product_id);
+        return next;
+      });
       setSelectedId(run.id);
       loadRuns();
     } catch (e) {
@@ -334,7 +352,31 @@ export default function AgentsPage() {
     }
   }
 
+  // Submits the current per-vendor checkbox state as a decisions dict
+  // ({vendor_id: true/false}) rather than one blanket approve/reject.
+  async function submitVendorDecisions(approvalId, checked) {
+    setError(null);
+    try {
+      await api.decideApproval(approvalId, true, "user", checked);
+      loadRun(selectedId);
+      loadRuns();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
   const pendingApproval = selectedRun?.approvals?.find((a) => a.status === "pending");
+  const pendingDrafts = pendingApproval?.payload?.drafts || [];
+
+  // Every new pending approval starts fully checked (approve everything by
+  // default) — reset whenever the approval id changes, not on every render.
+  useEffect(() => {
+    if (!pendingApproval) return;
+    const checked = {};
+    for (const d of pendingDrafts) checked[d.vendor_id] = true;
+    setApprovalChecks({ approvalId: pendingApproval.id, checked });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingApproval?.id]);
 
   return (
     <div>
@@ -449,7 +491,9 @@ export default function AgentsPage() {
                   <tr key={item.id}>
                     <td>{item.product?.name}</td>
                     <td>{warehousesById[item.warehouse_id] || "—"}</td>
-                    <td>{item.qty_on_hand - item.qty_reserved}</td>
+                    {/* Floor at zero — once on-hand is zero there's nothing left to sell/ship,
+                        whatever "reserved" looks like on paper from seed data. */}
+                    <td>{Math.max(0, item.qty_on_hand - item.qty_reserved)}</td>
                     <td>{item.reorder_point}</td>
                     <td style={{ textAlign: "right" }}>
                       <button
@@ -522,13 +566,49 @@ export default function AgentsPage() {
                     <span className="badge badge-warn">waiting on you</span>
                   </div>
                   <p style={{ fontSize: 13 }}>{pendingApproval.description}</p>
-                  {pendingApproval.payload?.drafts?.map((d) => (
-                    <div key={d.vendor_id} style={{ fontSize: 13, marginBottom: 6, color: "var(--text-dim)" }}>
-                      • {d.vendor_name}: ${d.total_amount.toFixed(2)} ({d.lines.length} line item(s))
-                    </div>
-                  ))}
+                  {pendingDrafts.map((d) => {
+                    const hasSurcharge = d.baseline_total_amount != null && d.total_amount > d.baseline_total_amount + 0.005;
+                    const checked = approvalChecks.approvalId === pendingApproval.id
+                      ? !!approvalChecks.checked[d.vendor_id]
+                      : true;
+                    return (
+                      <label
+                        key={d.vendor_id}
+                        style={{
+                          display: "flex", alignItems: "baseline", gap: 8, fontSize: 13, marginBottom: 6,
+                          color: "var(--text-dim)", cursor: "pointer",
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            setApprovalChecks((prev) => ({
+                              approvalId: pendingApproval.id,
+                              checked: { ...prev.checked, [d.vendor_id]: e.target.checked },
+                            }))
+                          }
+                        />
+                        <span>
+                          {d.vendor_name}: ${d.total_amount.toFixed(2)}
+                          {hasSurcharge && (
+                            <span style={{ color: "var(--warn)" }}> (baseline ${d.baseline_total_amount.toFixed(2)})</span>
+                          )}
+                          {" "}({d.lines.length} line item(s))
+                          {hasSurcharge && d.cost_disruptions?.length > 0 && (
+                            <span title={d.cost_disruptions.join(", ")} style={{ marginLeft: 4, cursor: "help" }}>
+                              ⚠︎
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
                   <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
-                    <button onClick={() => decide(pendingApproval.id, true)}>Approve all</button>
+                    <button onClick={() => submitVendorDecisions(pendingApproval.id, approvalChecks.checked)}>
+                      Submit decisions
+                    </button>
+                    <button className="secondary" onClick={() => decide(pendingApproval.id, true)}>Approve all</button>
                     <button className="danger" onClick={() => decide(pendingApproval.id, false)}>Reject all</button>
                   </div>
                 </div>

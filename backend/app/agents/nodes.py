@@ -297,6 +297,18 @@ def procurement_node(state: GraphState) -> GraphState:
         drafts = []
         for vendor_id, items in by_vendor.items():
             vendor = db.query(Vendor).get(vendor_id)
+            # Any currently-active disruption that plausibly raises what this
+            # vendor actually charges (tariffs, a trade war, a factory/
+            # trucker strike, currency swings, customs fees, a container
+            # shortage — see PROCUREMENT_COST_CATEGORIES) — NOT freight-only
+            # categories, since logistics hasn't booked a shipping route yet
+            # at this point. `total_amount` below (and the PO actually
+            # committed if approved) reflects this disrupted "actual" cost;
+            # `baseline_total_amount` is what it would be with no disruption,
+            # shown alongside it so a human reviewer can judge whether the
+            # disruption surcharge is worth paying right now.
+            impact = db_tools.vendor_cost_disruption_impact(db, vendor) if vendor else {"multiplier": 1.0, "disruptions": []}
+            cost_multiplier = impact["multiplier"]
             lines = []
             # Every item in this group was assigned the same vendor, but
             # keep each item's own assigned unit cost/lead time (vendor
@@ -304,16 +316,19 @@ def procurement_node(state: GraphState) -> GraphState:
             lead_time_days = vendor.lead_time_days if vendor else 7
             for item in items:
                 assignment = item["_assignment"]
-                unit_cost = assignment["unit_cost"]
+                baseline_unit_cost = assignment["unit_cost"]
+                unit_cost = round(baseline_unit_cost * cost_multiplier, 2)
                 lead_time_days = assignment["lead_time_days"]
                 qty = db_tools.recommended_order_qty(
                     {**item, "unit_cost": unit_cost}, forecasts.get(item["product_id"])
                 )
                 lines.append({
                     "product_id": item["product_id"], "sku": item["sku"], "qty": qty,
-                    "unit_cost": unit_cost, "warehouse_id": item["warehouse_id"],
+                    "unit_cost": unit_cost, "baseline_unit_cost": baseline_unit_cost,
+                    "warehouse_id": item["warehouse_id"],
                 })
             total_amount = sum(l["qty"] * l["unit_cost"] for l in lines)
+            baseline_total_amount = sum(l["qty"] * l["baseline_unit_cost"] for l in lines)
             expected_date = db_tools.current_sim_date(db) + timedelta(days=lead_time_days)
             # Simplification: a draft PO ships to a single destination
             # warehouse, so use the first line's warehouse for the whole PO.
@@ -326,6 +341,8 @@ def procurement_node(state: GraphState) -> GraphState:
                     "vendor_reliability": items[0]["_assignment"]["reliability_score"],
                     "lines": lines,
                     "total_amount": total_amount,
+                    "baseline_total_amount": baseline_total_amount,
+                    "cost_disruptions": [d.title for d in impact["disruptions"]],
                     "expected_date": expected_date,
                     "destination_warehouse_id": destination_warehouse_id,
                     "auto_approved": total_amount <= settings.agent_auto_approve_below,
@@ -353,6 +370,8 @@ def procurement_node(state: GraphState) -> GraphState:
                         "vendor_id": d["vendor_id"],
                         "vendor_name": d["vendor_name"],
                         "total_amount": d["total_amount"],
+                        "baseline_total_amount": d["baseline_total_amount"],
+                        "cost_disruptions": d["cost_disruptions"],
                         "lines": d["lines"],
                     }
                     for d in needs_approval

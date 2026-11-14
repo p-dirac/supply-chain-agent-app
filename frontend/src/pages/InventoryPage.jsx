@@ -46,7 +46,10 @@ export default function InventoryPage() {
       it,
       product: (it.product?.name || "").toLowerCase(),
       warehouse: (warehousesById[it.warehouse_id] || "").toLowerCase(),
-      available: it.qty_on_hand - it.qty_reserved,
+      // Floor at zero for sorting/display: once on-hand hits zero there is
+      // nothing sellable, however many units are on paper "reserved" from
+      // seed data — a negative number here would just read as a bug.
+      available: Math.max(0, it.qty_on_hand - it.qty_reserved),
     }));
     withKeys.sort((a, b) => {
       let cmp;
@@ -132,7 +135,10 @@ export default function InventoryPage() {
                 </thead>
                 <tbody>
                   {sortedItems().map((it) => {
-                    const available = it.qty_on_hand - it.qty_reserved;
+                    // Never show negative availability — once on-hand is zero
+                    // there is nothing left to sell/ship, full stop.
+                    const available = Math.max(0, it.qty_on_hand - it.qty_reserved);
+                    const outOfStock = it.qty_on_hand <= 0;
                     const low = available <= it.reorder_point;
                     const productId = it.product?.id;
                     const expanded = expandedProductId === productId;
@@ -147,7 +153,11 @@ export default function InventoryPage() {
                           <td>{it.qty_reserved}</td>
                           <td>{available}</td>
                           <td>{it.reorder_point}</td>
-                          <td><span className={`badge ${low ? "badge-warn" : "badge-ok"}`}>{low ? "low" : "ok"}</span></td>
+                          <td>
+                            <span className={`badge ${outOfStock ? "badge-bad" : low ? "badge-warn" : "badge-ok"}`}>
+                              {outOfStock ? "out of stock" : low ? "low" : "ok"}
+                            </span>
+                          </td>
                           <td style={{ display: "flex", gap: 6 }}>
                             {productId && (
                               <button className="secondary" onClick={() => toggleSuppliers(productId)}>

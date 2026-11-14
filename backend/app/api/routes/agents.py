@@ -47,6 +47,7 @@ def trigger_run(body: AgentRunCreate, db: Session = Depends(get_db)):
         trigger=body.trigger,
         goal=body.goal or default_goal,
         status=AgentRunStatus.running,
+        sim_date=db_tools.current_sim_date(db),
         target_product_id=target_product.id if target_product else None,
         target_product_name=target_product.name if target_product else None,
     )

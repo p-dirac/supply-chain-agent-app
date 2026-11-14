@@ -16,3 +16,12 @@ langchain-core==0.3.28
 # Misc
 faker==33.1.0
 python-multipart==0.0.20
+
+# Seed-time real ocean-routing geometry (land-avoiding, shipping-lane-aware
+# sea paths for international route legs) — see app/db/ocean_routing.py
+searoute==1.6.0
+# Catches/trims the rare harbor- or canal-approach stretch of a searoute
+# path that clips a sliver of coastline — see _trim_land_approach in
+# app/db/ocean_routing.py. Optional: seeding still works without it,
+# this check is just skipped.
+global-land-mask==1.0.0

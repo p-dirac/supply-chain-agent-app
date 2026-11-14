@@ -44,13 +44,38 @@ function unwrapPath(points) {
 
 function routeToPath(legs, destCoord) {
   const pts = [];
-  for (const l of legs || []) {
+  const arr = legs || [];
+  for (let i = 0; i < arr.length; i++) {
+    const l = arr[i];
     // An ocean leg's own lat/lng is just a representative point — when a
-    // real, land-avoiding sea path was computed for it (see
-    // backend/scripts/ocean_routing), route through that instead of
+    // real, shipping-lane-aware sea path was computed for it (see
+    // backend/app/db/ocean_routing.py), route through that instead of
     // jumping straight from the departure point to the arrival point.
     if (l.leg_type === "ocean" && Array.isArray(l.waypoints) && l.waypoints.length > 0) {
       for (const wp of l.waypoints) pts.push({ lat: wp.lat, lng: wp.lng });
+    } else if (l.leg_type === "ocean" && arr[i - 1]?.leg_type === "ocean") {
+      // A run of several consecutive ocean legs is computed as ONE
+      // combined path, attached to the run's first leg; this leg is a
+      // later member of that same run, so its stretch of the journey is
+      // already included above — inserting its own representative point
+      // here would jump backward from wherever the combined path ended.
+      continue;
+    } else if (
+      l.leg_type === "canal" &&
+      arr[i - 1]?.leg_type === "ocean" && Array.isArray(arr[i - 1]?.waypoints) && arr[i - 1].waypoints.length > 0 &&
+      arr[i + 1]?.leg_type === "ocean" && Array.isArray(arr[i + 1]?.waypoints) && arr[i + 1].waypoints.length > 0
+    ) {
+      // A canal transit is stored as one marker point roughly midway
+      // between its two real sea-level mouths (the backend's ocean-leg
+      // geometry now aims each adjoining ocean run's own waypoints at the
+      // CORRECT mouth for that side — see _sea_endpoint in
+      // ocean_routing.py) — so when both neighbors are ocean legs with
+      // their own computed waypoints already ending/starting right next
+      // to the real mouths, inserting this single blended point between
+      // them would zigzag through the isthmus/delta twice rather than
+      // once. Skip it from the drawn line (it's still shown as its own
+      // marker/popup, unaffected — see the separate leg iteration below).
+      continue;
     } else if (l.latitude != null && l.longitude != null) {
       pts.push({ lat: l.latitude, lng: l.longitude });
     }
@@ -73,6 +98,10 @@ const dotStyle = (color) => ({
   display: "inline-block", width: 9, height: 9, borderRadius: "50%",
   background: color, marginRight: 5,
 });
+
+// Thickness (in px) of the drawn route line on the map. Tweak this to make
+// the line thicker/thinner.
+const ROUTE_LINE_WEIGHT = 1;
 
 /**
  * Plots the scheduled route only (solid blue line, one marker per leg —
@@ -116,7 +145,7 @@ export default function RouteMap({ primaryLegs, destCoord, disruptedLegIds, orig
           />
           <FitBounds points={primaryPath} />
 
-          <Polyline positions={primaryPath} pathOptions={{ color: "#2563eb", weight: 4, opacity: 0.95 }} />
+          <Polyline positions={primaryPath} pathOptions={{ color: "#2563eb", weight: ROUTE_LINE_WEIGHT, opacity: 0.95 }} />
 
           {(primaryLegs || []).filter((l) => l.latitude != null && l.longitude != null).map((l) => {
             const disrupted = disruptedLegIds?.has(l.id);

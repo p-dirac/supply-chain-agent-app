@@ -11,18 +11,14 @@ the lanes they affect, a couple of open purchase orders, and shipments
 
 Run with:  python -m app.db.seed
 """
-import json
 import random
-import shutil
-import subprocess
-import tempfile
-from pathlib import Path
 from datetime import date, datetime, timedelta
 
 from faker import Faker
 from sqlalchemy import text
 
 from app.core.db import Base, engine, SessionLocal
+from app.db.ocean_routing import compute_ocean_leg_geometry, iter_ocean_runs
 from app.models import (
     Vendor, Product, VendorProduct, Warehouse, InventoryItem, DemandRecord,
     ShippingRoute, RouteLeg, RouteLegType, DisruptionEvent, DisruptionCategory,
@@ -35,65 +31,13 @@ random.seed(42)
 Faker.seed(42)
 
 # ---------------------------------------------------------------------------
-# Ocean-leg geometry (real, land-avoiding sea paths + distance), computed via
-# the @arcnautical/maritime-routing Node package in backend/scripts/ocean_routing.
+# Ocean-leg geometry (real, shipping-lane-aware sea paths + distance),
+# computed via the `searoute` package — see app/db/ocean_routing.py.
 # ---------------------------------------------------------------------------
 
-OCEAN_SCRIPT_DIR = Path(__file__).resolve().parents[2] / "scripts" / "ocean_routing"
 OCEAN_SPEED_KNOTS = 18.0  # blended average incl. port maneuvering/slow steaming
 OCEAN_RATE_PER_NM = 0.14  # $/nautical mile, scaled for a 40ft container
 OCEAN_HANDLING_FEE = 420.0  # flat $, covers factory/trucking/port/customs legs
-
-
-def compute_ocean_leg_geometry(routes: list[dict]) -> dict[str, dict]:
-    """For every `ocean` leg across all international route specs, ask the
-    maritime-routing Node package for a real land-avoiding sea path between
-    the leg before it and the leg after it, plus that path's distance in
-    nautical miles. Returns {} (and prints a warning) if Node or the
-    package isn't available — every caller treats that as "no data for this
-    leg" and falls back to the original hand-authored distance/cost/timing,
-    so a missing Node toolchain never breaks seeding.
-    """
-    requests = []
-    for spec in routes:
-        legs = spec["legs"]
-        for i, l in enumerate(legs):
-            if l["type"] != RouteLegType.ocean:
-                continue
-            start = legs[i - 1] if i > 0 else l
-            end = legs[i + 1] if i + 1 < len(legs) else l
-            requests.append({
-                "key": f"{spec['key']}::{i}",
-                "startLat": start["lat"], "startLng": start["lng"],
-                "endLat": end["lat"], "endLng": end["lng"],
-            })
-
-    if not requests:
-        return {}
-
-    node = shutil.which("node")
-    script = OCEAN_SCRIPT_DIR / "compute_ocean_legs.mjs"
-    if not node or not script.exists() or not (OCEAN_SCRIPT_DIR / "node_modules").exists():
-        print("  [ocean-routing] node / @arcnautical/maritime-routing not available — "
-              "keeping hand-authored distances for ocean legs.")
-        return {}
-
-    with tempfile.TemporaryDirectory() as tmp:
-        in_path = Path(tmp) / "in.json"
-        out_path = Path(tmp) / "out.json"
-        in_path.write_text(json.dumps(requests))
-        try:
-            subprocess.run(
-                [node, str(script), str(in_path), str(out_path)],
-                cwd=str(OCEAN_SCRIPT_DIR), check=True, capture_output=True, text=True, timeout=240,
-            )
-            data = json.loads(out_path.read_text())
-        except Exception as exc:  # noqa: BLE001
-            print(f"  [ocean-routing] computation failed ({exc}) — keeping hand-authored distances.")
-            return {}
-
-    print(f"  [ocean-routing] computed {sum(1 for v in data.values() if v)} / {len(requests)} ocean leg path(s).")
-    return data
 
 CATEGORIES = ["Electronics", "Packaging", "Raw Materials", "Hardware", "Office Supplies"]
 
@@ -386,6 +330,11 @@ INTERNATIONAL_ROUTES = [
         "origin": "Port of Chennai", "origin_country": "India", "origin_region": "Asia",
         "destination": "Main Distribution Center", "carrier": "CMA CGM", "mode": "ocean",
         "distance_km": 28500, "cost": 2750.0, "avg_transit_days": 40.0, "reliability_score": 0.91,
+        # Forces the computed ocean-leg geometry around the Cape of Good
+        # Hope instead of through the Suez Canal — this route's whole point
+        # is to be the no-canal alternate, so without this the pathfinder
+        # would otherwise just find the (shorter) Suez route instead.
+        "ocean_restrictions": ["suez"],
         "legs": [
             leg(RouteLegType.factory_pickup, "Chennai, India", "India", "Factory pickup & consolidation", 1, 13.08, 80.27),
             leg(RouteLegType.port, "Port of Chennai", "India", "Export customs & vessel loading", 1, 13.08, 80.27),
@@ -1017,21 +966,28 @@ def seed():
         routes_by_key = {}
         for spec in INTERNATIONAL_ROUTES:
             # Ocean legs' duration gets replaced with a distance-derived
-            # figure when the geometry computation succeeded for that leg,
+            # figure when the geometry computation succeeded for that run,
             # so the route's total transit time (and the per-leg timeline
             # shown on the frontend) reflects the real sea distance instead
-            # of a hand-authored guess. Non-ocean legs are untouched.
+            # of a hand-authored guess. Non-ocean legs are untouched. A run
+            # of several consecutive ocean legs (see ocean_routing.py) was
+            # computed as ONE combined path: its full duration lands on the
+            # run's first leg, and the rest of the run's legs are zeroed
+            # out (not left at their original hand-authored days) so the
+            # run's time isn't double-counted — they still keep their own
+            # location/description for the map's per-leg popups, just no
+            # separate distance/duration of their own.
             leg_days = [l["days"] for l in spec["legs"]]
             ocean_distance_nm = 0.0
             leg_geo = {}
-            for i, l in enumerate(spec["legs"]):
-                if l["type"] != RouteLegType.ocean:
-                    continue
-                geo = ocean_geometry.get(f"{spec['key']}::{i}")
+            for start, end in iter_ocean_runs(spec["legs"]):
+                geo = ocean_geometry.get(f"{spec['key']}::{start}")
                 if not geo:
                     continue
-                leg_geo[i] = geo
-                leg_days[i] = round(geo["distance_nm"] / (OCEAN_SPEED_KNOTS * 24), 1)
+                leg_geo[start] = geo
+                leg_days[start] = round(geo["distance_nm"] / (OCEAN_SPEED_KNOTS * 24), 1)
+                for j in range(start + 1, end + 1):
+                    leg_days[j] = 0.0
                 ocean_distance_nm += geo["distance_nm"]
 
             if ocean_distance_nm > 0:

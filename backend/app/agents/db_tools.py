@@ -31,6 +31,7 @@ from app.models import (
     RouteDisruption,
     DisruptionEvent,
     DisruptionStatus,
+    DisruptionCategory,
     Shipment,
     ShipmentStatus,
     POStatus,
@@ -85,7 +86,11 @@ def find_low_stock_items(db: Session, product_id: int | None = None) -> list[dic
     items = query.all()
     low = []
     for it in items:
-        available = (it.qty_on_hand or 0) - (it.qty_reserved or 0)
+        # Floor at zero: once on-hand is zero there is nothing sellable, no
+        # matter how many units are on paper "reserved" — a negative
+        # available quantity would be confusing to show a human reviewer and
+        # doesn't correspond to anything a buyer could actually order.
+        available = max(0, (it.qty_on_hand or 0) - (it.qty_reserved or 0))
         if available <= it.reorder_point:
             product: Product = it.product
             low.append(
@@ -269,6 +274,56 @@ def vendor_candidates_for_product(db: Session, product_id: int) -> list[dict]:
         )
     candidates.sort(key=lambda c: c["composite_score"], reverse=True)
     return candidates
+
+
+# Disruption categories that raise the *cost of the goods themselves*
+# (what a vendor actually charges), as opposed to freight/transit-only
+# categories like port congestion or a canal slowdown, which only affect
+# ShippingRoute's own effective_cost (see `_apply_disruptions` above) and
+# are irrelevant to procurement since logistics hasn't even booked a route
+# yet at PO-draft time.
+PROCUREMENT_COST_CATEGORIES = {
+    DisruptionCategory.tariff,
+    DisruptionCategory.trade_war,
+    DisruptionCategory.factory_strike,
+    DisruptionCategory.trucker_strike,
+    DisruptionCategory.currency_fluctuation,
+    DisruptionCategory.customs_fee,
+    DisruptionCategory.container_shortage,
+}
+
+
+def vendor_cost_disruption_impact(db: Session, vendor: Vendor) -> dict:
+    """Active disruptions affecting what this vendor actually charges, found
+    by following the same ShippingRoute->RouteDisruption links the logistics
+    agent already uses — just filtered to routes originating where this
+    vendor does, and to disruption categories that plausibly raise the cost
+    of the goods themselves (tariffs, a trade war, a factory/trucker strike,
+    currency swings, customs fees, a container shortage) rather than
+    freight-only categories like port congestion. A domestic vendor
+    (origin_region/origin_country unset) is matched against domestic
+    ("United States") routes instead.
+
+    Returns {"multiplier": float, "disruptions": [DisruptionEvent, ...]} —
+    multiplier is 1.0 (no active cost-relevant disruption found) or higher;
+    impacts stack additively across concurrent events, same as route cost.
+    """
+    origin_country = vendor.origin_country or "United States"
+    disruptions = (
+        db.query(DisruptionEvent)
+        .join(RouteDisruption, RouteDisruption.disruption_id == DisruptionEvent.id)
+        .join(ShippingRoute, ShippingRoute.id == RouteDisruption.route_id)
+        .filter(
+            ShippingRoute.origin_country == origin_country,
+            DisruptionEvent.status != DisruptionStatus.resolved,
+            DisruptionEvent.category.in_(PROCUREMENT_COST_CATEGORIES),
+        )
+        .distinct()
+        .order_by(DisruptionEvent.severity.desc())
+        .all()
+    )
+    cost_pct = sum(d.cost_impact_pct or 0.0 for d in disruptions)
+    return {"multiplier": round(1 + cost_pct, 4), "disruptions": disruptions}
 
 
 # ---------------------------------------------------------------------------

@@ -350,6 +350,7 @@ class AgentRunOut(ORMBase):
     summary: Optional[str] = None
     started_at: datetime
     finished_at: Optional[datetime] = None
+    sim_date: Optional[date] = None
     target_product_id: Optional[int] = None
     target_product_name: Optional[str] = None
     vendor_name: Optional[str] = None

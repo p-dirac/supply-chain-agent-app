@@ -14,6 +14,22 @@ const SERIES_2 = "#eb6834"; // orange — outbound / forecast
 const SKU_COLOR = "#1baf7a"; // aqua — top SKUs bar
 const CARRIER_COLOR = "#6250d6"; // violet — carrier cost bar
 
+// Month labels come back from the API as "Jan 2026" — recharts' default tick
+// behavior drops ticks that don't fit the available width (so e.g. "Feb"
+// disappears on a crowded 6- or 12-month axis). Splitting the label onto two
+// lines (month on top, year underneath, as Ron asked for) makes each tick
+// narrower so `interval={0}` below can force every single one to render
+// without the default auto-skipping or overlap.
+function MonthYearTick({ x, y, payload }) {
+  const [mon, year] = String(payload.value).split(" ");
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text x={0} y={0} dy={11} textAnchor="middle" fontSize={11} fill="var(--text-dim)">{mon}</text>
+      <text x={0} y={0} dy={24} textAnchor="middle" fontSize={9.5} fill="var(--text-dim)" opacity={0.7}>{year}</text>
+    </g>
+  );
+}
+
 export default function TrendsPage() {
   const [lineMonths, setLineMonths] = useState(12);
   const [skuMonths, setSkuMonths] = useState(12);
@@ -76,10 +92,10 @@ export default function TrendsPage() {
               return (
                 <div key={wh.warehouse_id}>
                   <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{wh.warehouse_name}</div>
-                  <ResponsiveContainer width="100%" height={260}>
+                  <ResponsiveContainer width="100%" height={280}>
                     <LineChart data={data} margin={{ top: 4, right: 12, left: 0, bottom: 4 }}>
                       <CartesianGrid stroke="var(--panel-border)" vertical={false} />
-                      <XAxis dataKey="month" tick={{ fontSize: 11 }} stroke="var(--text-dim)" />
+                      <XAxis dataKey="month" tick={<MonthYearTick />} interval={0} height={38} stroke="var(--text-dim)" />
                       <YAxis tick={{ fontSize: 11 }} stroke="var(--text-dim)" allowDecimals={false} />
                       <Tooltip contentStyle={{ fontSize: 12 }} />
                       <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -106,10 +122,10 @@ export default function TrendsPage() {
         {!salesForecast ? (
           <div className="empty-state">Loading…</div>
         ) : (
-          <ResponsiveContainer width="100%" height={280}>
+          <ResponsiveContainer width="100%" height={300}>
             <LineChart data={salesForecast.points} margin={{ top: 4, right: 12, left: 0, bottom: 4 }}>
               <CartesianGrid stroke="var(--panel-border)" vertical={false} />
-              <XAxis dataKey="month" tick={{ fontSize: 11 }} stroke="var(--text-dim)" />
+              <XAxis dataKey="month" tick={<MonthYearTick />} interval={0} height={38} stroke="var(--text-dim)" />
               <YAxis tick={{ fontSize: 11 }} stroke="var(--text-dim)" allowDecimals={false} />
               <Tooltip contentStyle={{ fontSize: 12 }} />
               <Legend wrapperStyle={{ fontSize: 12 }} />

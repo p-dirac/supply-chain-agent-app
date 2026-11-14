@@ -457,6 +457,14 @@ class AgentRun(Base):
     started_at = Column(DateTime, default=datetime.utcnow)
     finished_at = Column(DateTime)
 
+    # The simulated calendar date (from the time evolver's Year/Month, see
+    # db_tools.current_sim_date) at the moment this run started — distinct
+    # from started_at, which is the real wall-clock audit timestamp. Lets
+    # the Runs list show "ran on this real date, representing sim month X"
+    # even when several simulated months are advanced within one real
+    # sitting.
+    sim_date = Column(Date)
+
     # When this run was triggered for one specific low-stock product
     # ("Run agent for this item" on the Agent Workflow page) rather than a
     # full inventory sweep, these let the Runs list show something more
