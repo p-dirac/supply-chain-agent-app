@@ -95,8 +95,8 @@ function FitBounds({ points }) {
 }
 
 const dotStyle = (color) => ({
-  display: "inline-block", width: 9, height: 9, borderRadius: "50%",
-  background: color, marginRight: 5,
+  display: "inline-block", width: 2, height: 2, borderRadius: "50%",
+  background: color, marginRight: 0,
 });
 
 // Thickness (in px) of the drawn route line on the map. Tweak this to make
