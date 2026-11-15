@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     api_port: int = 8000
     cors_origins: str = "http://localhost:5173"
 
-    agent_auto_approve_below: float = 500
+    agent_auto_approve_below: float = 5000
 
     # Time-evolver simulation (Next Month button on the Agent Workflow page)
     sim_sales_reduction_min_pct: float = 10
