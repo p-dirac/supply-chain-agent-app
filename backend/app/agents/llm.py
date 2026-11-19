@@ -25,6 +25,7 @@ from functools import lru_cache
 from langchain_ollama import ChatOllama
 
 from app.core.config import get_settings
+from app.agents import reasoning_log
 
 
 @lru_cache
@@ -89,6 +90,7 @@ def decide(
     user_prompt: str,
     valid_ids: set,
     id_key: str = "choice_id",
+    log_meta: dict | None = None,
 ) -> dict | None:
     """Ask the model to choose one of `valid_ids` and justify it as JSON:
     {"<id_key>": "...", "rationale": "..."}. Returns None (never raises) on
@@ -101,7 +103,13 @@ def decide(
     correctly; the id returned in the result keeps its ORIGINAL type (e.g.
     int) from `valid_ids`, not whatever the model sent, so callers can
     compare/index with it directly.
+
+    `log_meta`, if given, is {"node": ..., "run_id": ..., "subject": ...} —
+    when present, every exit path (success or failure) is recorded to the
+    full reasoning-trail log via reasoning_log.log_ai_attempt(), including
+    the exact prompts and the model's raw response text.
     """
+    raw_text: str | None = None
     try:
         llm = get_llm()
         resp = llm.invoke(
@@ -110,16 +118,49 @@ def decide(
                 {"role": "user", "content": user_prompt},
             ]
         )
-        parsed = _extract_json((resp.content or "").strip())
+        raw_text = (resp.content or "").strip()
+        parsed = _extract_json(raw_text)
         if not parsed:
+            if log_meta:
+                reasoning_log.log_ai_attempt(
+                    **log_meta,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    raw_response=raw_text,
+                    outcome="FAILED — could not parse JSON from response",
+                )
             return None
         raw_id = str(parsed.get(id_key, "")).strip()
         chosen_id = next((vid for vid in valid_ids if str(vid) == raw_id), None)
         if chosen_id is None:
+            if log_meta:
+                reasoning_log.log_ai_attempt(
+                    **log_meta,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    raw_response=raw_text,
+                    outcome=f"FAILED — response named id {raw_id!r}, which is not one of the valid candidates",
+                )
             return None
         rationale = str(parsed.get("rationale", "")).strip() or "(no rationale given)"
+        if log_meta:
+            reasoning_log.log_ai_attempt(
+                **log_meta,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                raw_response=raw_text,
+                outcome=f"chose id {chosen_id!r}",
+            )
         return {id_key: chosen_id, "rationale": rationale}
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        if log_meta:
+            reasoning_log.log_ai_attempt(
+                **log_meta,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                raw_response=raw_text,
+                outcome=f"FAILED — {exc.__class__.__name__}: {exc}",
+            )
         return None
 
 

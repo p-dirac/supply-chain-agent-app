@@ -6,7 +6,7 @@ from langgraph.types import interrupt
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.models import Vendor, Warehouse, PurchaseOrder, POStatus
-from app.agents import db_tools
+from app.agents import db_tools, reasoning_log
 from app.agents.llm import narrate, decide, decide_forecast_adjustment
 from app.agents.state import GraphState
 
@@ -168,15 +168,16 @@ def supplier_scoring_node(state: GraphState) -> GraphState:
                 f"Best deterministic score on cost/lead-time/reliability "
                 f"({top['composite_score']})."
             )
+            subject = f"{item['sku']} ({item['product_name']})"
+            options_text = "\n".join(
+                f"- id {c['vendor_product_id']}: {c['vendor_name']}, "
+                f"${c['unit_cost']:.2f}/unit, {c['lead_time_days']}-day lead time, "
+                f"{int(c['reliability_score'] * 100)}% reliability, "
+                f"min order {c['min_order_qty']}, composite score {c['composite_score']}"
+                for c in candidates
+            )
 
             if len(candidates) > 1:
-                options_text = "\n".join(
-                    f"- id {c['vendor_product_id']}: {c['vendor_name']}, "
-                    f"${c['unit_cost']:.2f}/unit, {c['lead_time_days']}-day lead time, "
-                    f"{int(c['reliability_score'] * 100)}% reliability, "
-                    f"min order {c['min_order_qty']}"
-                    for c in candidates
-                )
                 result = decide(
                     system_prompt=(
                         "You are the supplier-scoring agent in a supply-chain AI pipeline. "
@@ -187,11 +188,22 @@ def supplier_scoring_node(state: GraphState) -> GraphState:
                     user_prompt=f"Product: {item['sku']} ({item['product_name']})\nOptions:\n{options_text}",
                     valid_ids={c["vendor_product_id"] for c in candidates},
                     id_key="choice_id",
+                    log_meta={"node": "supplier_scoring", "run_id": run_id, "subject": subject},
                 )
                 if result:
                     chosen = next(c for c in candidates if c["vendor_product_id"] == result["choice_id"])
                     rationale = result["rationale"]
                     ai_chosen = True
+
+            reasoning_log.log_final_decision(
+                node="supplier_scoring",
+                run_id=run_id,
+                subject=subject,
+                candidates=options_text,
+                chosen=chosen["vendor_name"],
+                rationale=rationale,
+                ai_chosen=ai_chosen,
+            )
 
             assignments[item["product_id"]] = {
                 "vendor_id": chosen["vendor_id"],
@@ -527,21 +539,23 @@ def logistics_node(state: GraphState) -> GraphState:
                     " Note: affected by " + ", ".join(d.title for d in top["active_disruptions"]) + "."
                 )
 
-            if len(candidates) > 1:
-                def _describe(c):
-                    disruption_note = ""
-                    if c["active_disruptions"]:
-                        names = ", ".join(f"{d.category.value}: {d.title}" for d in c["active_disruptions"])
-                        disruption_note = f"; AFFECTED BY: {names}"
-                    origin_label = f"{c['origin']}, {c['origin_country']}" if c.get("origin_country") else c["origin"]
-                    return (
-                        f"- id {c['route_id']}: {c['carrier']} ({c['mode']}) via {origin_label}, "
-                        f"baseline ${c['cost']:.2f}/{c['avg_transit_days']}d → "
-                        f"effective ${c['effective_cost']:.2f}/{c['effective_transit_days']}d, "
-                        f"{int(c['effective_reliability_score'] * 100)}% on-time{disruption_note}"
-                    )
+            def _describe(c):
+                disruption_note = ""
+                if c["active_disruptions"]:
+                    names = ", ".join(f"{d.category.value}: {d.title}" for d in c["active_disruptions"])
+                    disruption_note = f"; AFFECTED BY: {names}"
+                origin_label = f"{c['origin']}, {c['origin_country']}" if c.get("origin_country") else c["origin"]
+                return (
+                    f"- id {c['route_id']}: {c['carrier']} ({c['mode']}) via {origin_label}, "
+                    f"baseline ${c['cost']:.2f}/{c['avg_transit_days']}d → "
+                    f"effective ${c['effective_cost']:.2f}/{c['effective_transit_days']}d, "
+                    f"{int(c['effective_reliability_score'] * 100)}% on-time{disruption_note}"
+                )
 
-                options_text = "\n".join(_describe(c) for c in candidates)
+            options_text = "\n".join(_describe(c) for c in candidates)
+            logistics_subject = f"PO {po_action['purchase_order_id']} ({po_action['vendor_name']}) -> {destination}"
+
+            if len(candidates) > 1:
                 result = decide(
                     system_prompt=(
                         "You are the logistics agent in a supply-chain AI pipeline. Choose the best "
@@ -563,11 +577,22 @@ def logistics_node(state: GraphState) -> GraphState:
                     ),
                     valid_ids={c["route_id"] for c in candidates},
                     id_key="choice_id",
+                    log_meta={"node": "logistics", "run_id": run_id, "subject": logistics_subject},
                 )
                 if result:
                     chosen = next(c for c in candidates if c["route_id"] == result["choice_id"])
                     rationale = result["rationale"]
                     ai_chosen = True
+
+            reasoning_log.log_final_decision(
+                node="logistics",
+                run_id=run_id,
+                subject=logistics_subject,
+                candidates=options_text,
+                chosen=f"{chosen['carrier']} via {chosen['origin']}",
+                rationale=rationale,
+                ai_chosen=ai_chosen,
+            )
 
             rerouted = chosen["route_id"] != scheduled["route_id"]
             reroute_reason = None

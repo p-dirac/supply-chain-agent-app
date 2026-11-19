@@ -16,6 +16,13 @@ class Settings(BaseSettings):
 
     agent_auto_approve_below: float = 5000
 
+    # Full reasoning trail (candidates considered, exact prompt sent, raw
+    # model response, final choice) for every AI-assisted decision the
+    # supplier_scoring and logistics agents make — see app/agents/reasoning_log.py.
+    # Separate from the narrated summary shown in the run timeline UI, which
+    # only carries the one-sentence rationale, not the full trail.
+    agent_reasoning_log_path: str = "logs/agent_reasoning.log"
+
     # Time-evolver simulation (Next Month button on the Agent Workflow page)
     sim_sales_reduction_min_pct: float = 10
     sim_sales_reduction_max_pct: float = 60
