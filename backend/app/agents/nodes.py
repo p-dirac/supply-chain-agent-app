@@ -511,7 +511,10 @@ def logistics_node(state: GraphState) -> GraphState:
             # instead of just the read-only Routes page.
             vendor = db.query(Vendor).get(po_action["vendor_id"]) if po_action.get("vendor_id") else None
             origin_region = (vendor.origin_region if vendor and vendor.origin_region else "North America")
-            candidates = db_tools.route_candidates_for_destination(db, destination, origin_region=origin_region) if destination else []
+            candidates = (
+                db_tools.route_candidates_for_destination(db, destination, origin_region=origin_region)
+                if destination else []
+            )
 
             if not candidates:
                 db_tools.log_message(

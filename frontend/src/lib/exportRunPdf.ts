@@ -1,14 +1,22 @@
 import { jsPDF } from "jspdf";
+import type { AgentRunOut, POApprovalDraft } from "../types/api";
 
 const MARGIN = 48;
 const PAGE_WIDTH = 612; // US Letter, points
 const PAGE_HEIGHT = 792;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 
-function fmt(dateStr) {
+function fmt(dateStr: string | null | undefined): string {
   if (!dateStr) return "—";
   const d = new Date(dateStr);
   return Number.isNaN(d.getTime()) ? dateStr : d.toLocaleString();
+}
+
+interface WriteLinesOptions {
+  fontSize?: number;
+  lineHeight?: number;
+  gapAfter?: number;
+  bold?: boolean;
 }
 
 /**
@@ -16,23 +24,24 @@ function fmt(dateStr) {
  * and any approval decisions) so it can be shared with someone who doesn't
  * have access to the app — e.g. emailed to a manager.
  */
-export function exportRunToPdf(run) {
+export function exportRunToPdf(run: AgentRunOut | null | undefined): void {
   if (!run) return;
 
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   let y = MARGIN;
 
-  const ensureSpace = (needed) => {
+  const ensureSpace = (needed: number) => {
     if (y + needed > PAGE_HEIGHT - MARGIN) {
       doc.addPage();
       y = MARGIN;
     }
   };
 
-  const writeLines = (text, { fontSize = 10.5, lineHeight = 14, gapAfter = 10, bold = false } = {}) => {
+  const writeLines = (text: unknown, options: WriteLinesOptions = {}) => {
+    const { fontSize = 10.5, lineHeight = 14, gapAfter = 10, bold = false } = options;
     doc.setFont("helvetica", bold ? "bold" : "normal");
     doc.setFontSize(fontSize);
-    const lines = doc.splitTextToSize(String(text ?? ""), CONTENT_WIDTH);
+    const lines: string[] = doc.splitTextToSize(String(text ?? ""), CONTENT_WIDTH);
     for (const line of lines) {
       ensureSpace(lineHeight);
       doc.text(line, MARGIN, y);
@@ -41,7 +50,7 @@ export function exportRunToPdf(run) {
     y += gapAfter;
   };
 
-  const heading = (text) => {
+  const heading = (text: string) => {
     ensureSpace(26);
     doc.setDrawColor(225, 229, 236);
     doc.line(MARGIN, y, PAGE_WIDTH - MARGIN, y);
@@ -77,24 +86,27 @@ export function exportRunToPdf(run) {
     for (const a of run.approvals) {
       writeLines(`${a.agent_name} — ${a.action_type} (${a.status})`, { bold: true, gapAfter: 2 });
       if (a.description) writeLines(a.description, { gapAfter: 2 });
-      const drafts = a.payload?.drafts;
+      const drafts = (a.payload as { drafts?: POApprovalDraft[] } | null | undefined)?.drafts;
       if (Array.isArray(drafts)) {
         for (const d of drafts) {
           const amt = typeof d.total_amount === "number" ? d.total_amount.toFixed(2) : d.total_amount;
-          writeLines(`  • ${d.vendor_name}: $${amt} (${d.lines?.length ?? 0} line item(s))`, { fontSize: 9.5, gapAfter: 1 });
+          writeLines(`  • ${d.vendor_name}: $${amt} (${d.lines?.length ?? 0} line item(s))`, {
+            fontSize: 9.5,
+            gapAfter: 1,
+          });
         }
       }
-      writeLines(
-        `  Decided by: ${a.decided_by || "—"}  |  Decided at: ${fmt(a.decided_at)}`,
-        { fontSize: 9.5, gapAfter: 10 }
-      );
+      writeLines(`  Decided by: ${a.decided_by || "—"}  |  Decided at: ${fmt(a.decided_at)}`, {
+        fontSize: 9.5,
+        gapAfter: 10,
+      });
     }
   }
 
   // Timeline
   heading("Agent timeline");
   const messages = [...(run.messages || [])].sort(
-    (a, b) => new Date(a.created_at) - new Date(b.created_at)
+    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
   );
   if (messages.length === 0) {
     writeLines("No messages recorded for this run.", { gapAfter: 0 });
@@ -104,7 +116,10 @@ export function exportRunToPdf(run) {
     writeLines(m.content, { gapAfter: 10 });
   }
 
-  const pageCount = doc.internal.getNumberOfPages();
+  // jsPDF's type defs don't declare getNumberOfPages() on `internal` even
+  // though it exists at runtime on every jsPDF build — cast locally rather
+  // than widen the type of `doc.internal` everywhere else in this file.
+  const pageCount = (doc.internal as unknown as { getNumberOfPages: () => number }).getNumberOfPages();
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
     doc.setFont("helvetica", "normal");

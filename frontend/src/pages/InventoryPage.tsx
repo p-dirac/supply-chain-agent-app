@@ -1,18 +1,24 @@
 import { Fragment, useEffect, useState } from "react";
-import { api } from "../api/client.js";
+import { api } from "../api/client.ts";
+import type { InventoryItemOut, VendorCandidateOut } from "../types/api";
+
+type SortKey = "product" | "warehouse" | "available" | null;
+type SortDir = "asc" | "desc";
+type VendorOptionsState = VendorCandidateOut[] | "loading" | "error";
 
 export default function InventoryPage() {
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState<InventoryItemOut[]>([]);
   const [lowStockOnly, setLowStockOnly] = useState(false);
-  const [error, setError] = useState(null);
-  const [expandedProductId, setExpandedProductId] = useState(null);
-  const [vendorOptions, setVendorOptions] = useState({}); // productId -> candidates[] | "loading" | "error"
-  const [warehousesById, setWarehousesById] = useState({});
-  const [sortKey, setSortKey] = useState(null); // "product" | "warehouse" | "available" | null
-  const [sortDir, setSortDir] = useState("asc"); // "asc" | "desc"
+  const [error, setError] = useState<string | null>(null);
+  const [expandedProductId, setExpandedProductId] = useState<number | null>(null);
+  const [vendorOptions, setVendorOptions] = useState<Record<number, VendorOptionsState>>({});
+  const [warehousesById, setWarehousesById] = useState<Record<number, string>>({});
+  const [sortKey, setSortKey] = useState<SortKey>(null);
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
 
   useEffect(() => {
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lowStockOnly]);
 
   useEffect(() => {
@@ -23,10 +29,10 @@ export default function InventoryPage() {
 
   function load() {
     setError(null);
-    api.listInventory(lowStockOnly).then(setItems).catch((e) => setError(e.message));
+    api.listInventory(lowStockOnly).then(setItems).catch((e: Error) => setError(e.message));
   }
 
-  function toggleSort(key) {
+  function toggleSort(key: Exclude<SortKey, null>) {
     if (sortKey === key) {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     } else {
@@ -35,12 +41,12 @@ export default function InventoryPage() {
     }
   }
 
-  function sortIndicator(key) {
+  function sortIndicator(key: Exclude<SortKey, null>) {
     if (sortKey !== key) return null;
     return <span style={{ marginLeft: 4 }}>{sortDir === "asc" ? "▲" : "▼"}</span>;
   }
 
-  function sortedItems() {
+  function sortedItems(): InventoryItemOut[] {
     if (!sortKey) return items;
     const withKeys = items.map((it) => ({
       it,
@@ -52,7 +58,7 @@ export default function InventoryPage() {
       available: Math.max(0, it.qty_on_hand - it.qty_reserved),
     }));
     withKeys.sort((a, b) => {
-      let cmp;
+      let cmp: number;
       if (sortKey === "product") cmp = a.product.localeCompare(b.product);
       else if (sortKey === "warehouse") cmp = a.warehouse.localeCompare(b.warehouse);
       else cmp = a.available - b.available;
@@ -61,7 +67,7 @@ export default function InventoryPage() {
     return withKeys.map((w) => w.it);
   }
 
-  function toggleSuppliers(productId) {
+  function toggleSuppliers(productId: number) {
     if (expandedProductId === productId) {
       setExpandedProductId(null);
       return;
@@ -142,7 +148,7 @@ export default function InventoryPage() {
                     const low = available <= it.reorder_point;
                     const productId = it.product?.id;
                     const expanded = expandedProductId === productId;
-                    const options = vendorOptions[productId];
+                    const options = productId != null ? vendorOptions[productId] : undefined;
                     return (
                       <Fragment key={it.id}>
                         <tr>
@@ -159,7 +165,7 @@ export default function InventoryPage() {
                             </span>
                           </td>
                           <td style={{ display: "flex", gap: 6 }}>
-                            {productId && (
+                            {productId != null && (
                               <button className="secondary" onClick={() => toggleSuppliers(productId)}>
                                 {expanded ? "Hide suppliers" : "Suppliers"}
                               </button>
@@ -186,7 +192,7 @@ export default function InventoryPage() {
   );
 }
 
-function SupplierComparison({ options }) {
+function SupplierComparison({ options }: { options: VendorOptionsState | undefined }) {
   if (options === "loading") {
     return <div style={{ fontSize: 13, padding: 8 }}>Scoring vendor options…</div>;
   }

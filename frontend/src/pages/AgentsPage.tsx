@@ -1,8 +1,61 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "../api/client.js";
-import { StatusBadge } from "./DashboardPage.jsx";
-import { exportRunToPdf } from "../lib/exportRunPdf.js";
-import RouteMap from "../components/RouteMap.jsx";
+import { api } from "../api/client.ts";
+import { StatusBadge } from "./DashboardPage.tsx";
+import { exportRunToPdf } from "../lib/exportRunPdf.ts";
+import RouteMap, { type DestCoord } from "../components/RouteMap.tsx";
+import type {
+  AgentMessageOut,
+  AgentRunOut,
+  ApprovalRequestOut,
+  InventoryItemOut,
+  NextMonthResult,
+  POApprovalDraft,
+  RouteLegOut,
+  SimulationStateOut,
+} from "../types/api";
+
+// Shape of AgentMessageOut.extra_data for the messages this page cares
+// about grouping/rendering specially (procurement's PO draft/approval
+// messages, logistics' shipping decision) — not every message carries all
+// of these, and most carry none.
+interface AgentMessageExtraData {
+  purchase_order_id?: number;
+  vendor_name?: string;
+  total_amount?: number;
+  total_qty?: number;
+  rerouted?: boolean;
+  route_id?: number;
+  mode?: string;
+  origin_region?: string | null;
+  origin_country?: string | null;
+  destination?: string;
+}
+
+function extra(m: AgentMessageOut): AgentMessageExtraData {
+  return (m.extra_data as AgentMessageExtraData) || {};
+}
+
+interface SingleBlock {
+  type: "single";
+  message: AgentMessageOut;
+}
+
+interface PoBlock {
+  type: "po";
+  poId: number;
+  vendorName: string | null;
+  totalAmount: number | null;
+  totalQty: number | null;
+  rerouted: boolean;
+  routeId: number | null;
+  mode: string | null;
+  originRegion: string | null;
+  originCountry: string | null;
+  destination: string | null;
+  messages: AgentMessageOut[];
+}
+
+type MessageBlock = SingleBlock | PoBlock;
 
 // Groups a run's chronological messages into render blocks: a message
 // carrying extra_data.purchase_order_id joins a bordered box with every
@@ -12,12 +65,13 @@ import RouteMap from "../components/RouteMap.jsx";
 // the delay-check line) stays in the plain timeline. Blocks appear in the
 // order each PO/message first showed up, so the run still reads top-to-
 // bottom the way it happened.
-function groupMessagesByPO(messages) {
-  const sorted = [...messages].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-  const blocks = [];
-  const poBlocks = new Map();
+function groupMessagesByPO(messages: AgentMessageOut[]): MessageBlock[] {
+  const sorted = [...messages].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  const blocks: MessageBlock[] = [];
+  const poBlocks = new Map<number, PoBlock>();
   for (const m of sorted) {
-    const poId = m.extra_data?.purchase_order_id;
+    const data = extra(m);
+    const poId = data.purchase_order_id;
     if (!poId) {
       blocks.push({ type: "single", message: m });
       continue;
@@ -33,28 +87,28 @@ function groupMessagesByPO(messages) {
       blocks.push(block);
     }
     block.messages.push(m);
-    if (m.extra_data?.vendor_name) block.vendorName = m.extra_data.vendor_name;
-    if (m.extra_data?.total_amount != null) block.totalAmount = m.extra_data.total_amount;
-    if (m.extra_data?.total_qty != null) block.totalQty = m.extra_data.total_qty;
-    if (m.extra_data?.rerouted) block.rerouted = true;
+    if (data.vendor_name) block.vendorName = data.vendor_name;
+    if (data.total_amount != null) block.totalAmount = data.total_amount;
+    if (data.total_qty != null) block.totalQty = data.total_qty;
+    if (data.rerouted) block.rerouted = true;
     // Logistics' shipping-decision message carries the booked route's mode/
     // region — an international (non-"truck") lane is what earns the map.
-    if (m.extra_data?.route_id != null && m.extra_data?.mode) {
-      block.routeId = m.extra_data.route_id;
-      block.mode = m.extra_data.mode;
-      block.originRegion = m.extra_data.origin_region;
-      block.originCountry = m.extra_data.origin_country;
-      block.destination = m.extra_data.destination;
+    if (data.route_id != null && data.mode) {
+      block.routeId = data.route_id;
+      block.mode = data.mode;
+      block.originRegion = data.origin_region ?? null;
+      block.originCountry = data.origin_country ?? null;
+      block.destination = data.destination ?? null;
     }
   }
   return blocks;
 }
 
-function isGlobalRoute(block) {
+function isGlobalRoute(block: PoBlock): boolean {
   return !!block.mode && block.mode !== "truck";
 }
 
-function MessageRow({ m }) {
+function MessageRow({ m }: { m: AgentMessageOut }) {
   return (
     <div className="timeline-item">
       <div className="timeline-agent">{m.agent_name}</div>
@@ -64,29 +118,37 @@ function MessageRow({ m }) {
   );
 }
 
-function RunTimeline({ messages, warehousesByName }) {
-  const blocks = groupMessagesByPO(messages || []);
-  const [expandedMapPoId, setExpandedMapPoId] = useState(null);
-  const [legsByRoute, setLegsByRoute] = useState({}); // routeId -> legs[] | "loading" | "error"
+type LegsState = RouteLegOut[] | "loading" | "error";
 
-  function toggleMap(block) {
+interface RunTimelineProps {
+  messages: AgentMessageOut[] | undefined;
+  warehousesByName: Record<string, DestCoord>;
+}
+
+function RunTimeline({ messages, warehousesByName }: RunTimelineProps) {
+  const blocks = groupMessagesByPO(messages || []);
+  const [expandedMapPoId, setExpandedMapPoId] = useState<number | null>(null);
+  const [legsByRoute, setLegsByRoute] = useState<Record<number, LegsState>>({});
+
+  function toggleMap(block: PoBlock) {
     if (expandedMapPoId === block.poId) {
       setExpandedMapPoId(null);
       return;
     }
     setExpandedMapPoId(block.poId);
-    if (block.routeId != null && !legsByRoute[block.routeId]) {
-      setLegsByRoute((prev) => ({ ...prev, [block.routeId]: "loading" }));
+    const routeId = block.routeId;
+    if (routeId != null && !legsByRoute[routeId]) {
+      setLegsByRoute((prev) => ({ ...prev, [routeId]: "loading" }));
       api
-        .getRoute(block.routeId)
-        .then((r) => setLegsByRoute((prev) => ({ ...prev, [block.routeId]: r.legs || [] })))
-        .catch(() => setLegsByRoute((prev) => ({ ...prev, [block.routeId]: "error" })));
+        .getRoute(routeId)
+        .then((r) => setLegsByRoute((prev) => ({ ...prev, [routeId]: r.legs || [] })))
+        .catch(() => setLegsByRoute((prev) => ({ ...prev, [routeId]: "error" })));
     }
   }
 
   return (
     <div className="timeline">
-      {blocks.map((b, i) =>
+      {blocks.map((b) =>
         b.type === "single" ? (
           <MessageRow key={b.message.id} m={b.message} />
         ) : (
@@ -123,14 +185,14 @@ function RunTimeline({ messages, warehousesByName }) {
             ))}
             {expandedMapPoId === b.poId && isGlobalRoute(b) && (
               <div style={{ marginTop: 10 }}>
-                {legsByRoute[b.routeId] === "loading" ? (
+                {b.routeId == null ? null : legsByRoute[b.routeId] === "loading" ? (
                   <div style={{ fontSize: 13, color: "var(--text-dim)" }}>Loading route…</div>
                 ) : legsByRoute[b.routeId] === "error" ? (
                   <div style={{ fontSize: 13, color: "var(--bad)" }}>Couldn't load route detail.</div>
                 ) : (
                   <RouteMap
-                    primaryLegs={legsByRoute[b.routeId] || []}
-                    destCoord={b.destination ? warehousesByName[b.destination] : null}
+                    primaryLegs={(legsByRoute[b.routeId] as RouteLegOut[]) || []}
+                    destCoord={b.destination ? warehousesByName[b.destination] : undefined}
                     originCountry={b.originCountry}
                   />
                 )}
@@ -143,7 +205,13 @@ function RunTimeline({ messages, warehousesByName }) {
   );
 }
 
-function RunListEntry({ run, selected, onClick }) {
+interface RunListEntryProps {
+  run: AgentRunOut;
+  selected: boolean;
+  onClick: () => void;
+}
+
+function RunListEntry({ run, selected, onClick }: RunListEntryProps) {
   const label = run.target_product_name
     ? run.target_product_name + (run.vendor_name ? ` → ${run.vendor_name}` : "")
     : "Full inventory sweep";
@@ -179,56 +247,66 @@ const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-function humanize(s) {
+function humanize(s: string | null | undefined): string {
   return (s || "").replace(/_/g, " ");
 }
 
+// Local keyed-by-"sweep"-or-product-id tracker for which "Run agent"
+// buttons have already fired this simulated month.
+type RanThisMonthKey = number | "sweep";
+
+interface ApprovalChecksState {
+  approvalId: number | null;
+  checked: Record<number, boolean>;
+}
+
 export default function AgentsPage() {
-  const [runs, setRuns] = useState([]);
-  const [lowStock, setLowStock] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
-  const [selectedRun, setSelectedRun] = useState(null);
+  const [runs, setRuns] = useState<AgentRunOut[]>([]);
+  const [lowStock, setLowStock] = useState<InventoryItemOut[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedRun, setSelectedRun] = useState<AgentRunOut | null>(null);
   const [goal, setGoal] = useState(
     "Scan inventory, forecast demand, reorder low-stock items, and check shipment delays."
   );
-  const [triggeringId, setTriggeringId] = useState(null); // "sweep" | product_id | null
+  const [triggeringId, setTriggeringId] = useState<RanThisMonthKey | null>(null);
   // product_id's (plus "sweep") whose "Run agent" button has already been
   // pressed this simulated month — stays disabled until the next "Next
   // month" advance succeeds, not just while the request is in-flight.
-  const [ranThisMonth, setRanThisMonth] = useState(() => new Set());
-  const [error, setError] = useState(null);
-  const pollRef = useRef(null);
+  const [ranThisMonth, setRanThisMonth] = useState<Set<RanThisMonthKey>>(() => new Set());
+  const [error, setError] = useState<string | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
   // Per-vendor checkbox state for the pending approval panel — keyed by
   // approval id so a brand-new pending approval always starts every vendor
   // checked (the default, "approve everything" stance), even if the
   // previous approval left some unchecked.
-  const [approvalChecks, setApprovalChecks] = useState({ approvalId: null, checked: {} });
+  const [approvalChecks, setApprovalChecks] = useState<ApprovalChecksState>({ approvalId: null, checked: {} });
 
-  const [warehousesByName, setWarehousesByName] = useState({});
-  const [warehousesById, setWarehousesById] = useState({});
-  const [simState, setSimState] = useState(null);
+  const [warehousesByName, setWarehousesByName] = useState<Record<string, DestCoord>>({});
+  const [warehousesById, setWarehousesById] = useState<Record<number, string>>({});
+  const [simState, setSimState] = useState<SimulationStateOut | null>(null);
   const [timeSpanYears, setTimeSpanYears] = useState(1);
   const [starting, setStarting] = useState(false);
   const [advancing, setAdvancing] = useState(false);
-  const [simError, setSimError] = useState(null);
-  const [lastMonthResult, setLastMonthResult] = useState(null);
+  const [simError, setSimError] = useState<string | null>(null);
+  const [lastMonthResult, setLastMonthResult] = useState<NextMonthResult | null>(null);
 
   useEffect(() => {
     loadRuns();
     loadLowStock();
-    api.getSimState().then(setSimState).catch((e) => setSimError(e.message));
+    api.getSimState().then(setSimState).catch((e: Error) => setSimError(e.message));
     api.listWarehouses().then((warehouses) => {
       setWarehousesByName(
         Object.fromEntries(
           warehouses
             .filter((w) => w.latitude != null && w.longitude != null)
-            .map((w) => [w.name, { lat: w.latitude, lng: w.longitude, name: w.name }])
+            .map((w) => [w.name, { lat: w.latitude as number, lng: w.longitude as number, name: w.name }])
         )
       );
       setWarehousesById(Object.fromEntries(warehouses.map((w) => [w.id, w.name])));
     }).catch(() => {});
     return () => clearInterval(pollRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function startSimulation() {
@@ -239,7 +317,7 @@ export default function AgentsPage() {
       setSimState(state);
       setLastMonthResult(null);
     } catch (e) {
-      setSimError(e.message);
+      setSimError((e as Error).message);
     } finally {
       setStarting(false);
     }
@@ -262,7 +340,7 @@ export default function AgentsPage() {
       // what's low-stock and what the logistics agent will see next run.
       loadLowStock();
     } catch (e) {
-      setSimError(e.message);
+      setSimError((e as Error).message);
     } finally {
       setAdvancing(false);
     }
@@ -276,36 +354,37 @@ export default function AgentsPage() {
     // appear without the user having to refresh manually.
     pollRef.current = setInterval(() => loadRun(selectedId, true), 2500);
     return () => clearInterval(pollRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId]);
 
   function loadRuns() {
     api.listRuns().then((r) => {
       setRuns(r);
       if (!selectedId && r.length > 0) setSelectedId(r[0].id);
-    }).catch((e) => setError(e.message));
+    }).catch((e: Error) => setError(e.message));
   }
 
   function loadLowStock() {
-    api.listInventory(true).then(setLowStock).catch((e) => setError(e.message));
+    api.listInventory(true).then(setLowStock).catch((e: Error) => setError(e.message));
   }
 
-  function loadRun(id, silent = false) {
+  function loadRun(id: number, silent = false) {
     api.getRun(id).then((r) => {
       setSelectedRun(r);
       if (r.status === "completed" || r.status === "failed") {
         clearInterval(pollRef.current);
       }
-    }).catch((e) => {
+    }).catch((e: Error) => {
       if (!silent) setError(e.message);
     });
   }
 
-  async function triggerItemRun(item) {
+  async function triggerItemRun(item: InventoryItemOut) {
     setTriggeringId(item.product_id);
     setError(null);
     try {
       const run = await api.triggerRun(
-        `Forecast demand, reorder ${item.product.name}, and book its shipment.`,
+        `Forecast demand, reorder ${item.product?.name}, and book its shipment.`,
         "manual",
         item.product_id
       );
@@ -315,7 +394,7 @@ export default function AgentsPage() {
       loadRuns();
     } catch (e) {
       setTriggeringId(null);
-      setError(e.message);
+      setError((e as Error).message);
     }
   }
 
@@ -337,42 +416,43 @@ export default function AgentsPage() {
       loadRuns();
     } catch (e) {
       setTriggeringId(null);
-      setError(e.message);
+      setError((e as Error).message);
     }
   }
 
-  async function decide(approvalId, approve) {
+  async function decide(approvalId: number, approve: boolean) {
     setError(null);
     try {
       await api.decideApproval(approvalId, approve);
-      loadRun(selectedId);
+      if (selectedId) loadRun(selectedId);
       loadRuns();
     } catch (e) {
-      setError(e.message);
+      setError((e as Error).message);
     }
   }
 
   // Submits the current per-vendor checkbox state as a decisions dict
   // ({vendor_id: true/false}) rather than one blanket approve/reject.
-  async function submitVendorDecisions(approvalId, checked) {
+  async function submitVendorDecisions(approvalId: number, checked: Record<number, boolean>) {
     setError(null);
     try {
       await api.decideApproval(approvalId, true, "user", checked);
-      loadRun(selectedId);
+      if (selectedId) loadRun(selectedId);
       loadRuns();
     } catch (e) {
-      setError(e.message);
+      setError((e as Error).message);
     }
   }
 
-  const pendingApproval = selectedRun?.approvals?.find((a) => a.status === "pending");
-  const pendingDrafts = pendingApproval?.payload?.drafts || [];
+  const pendingApproval: ApprovalRequestOut | undefined = selectedRun?.approvals?.find((a) => a.status === "pending");
+  const pendingDrafts: POApprovalDraft[] =
+    (pendingApproval?.payload as { drafts?: POApprovalDraft[] } | undefined)?.drafts || [];
 
   // Every new pending approval starts fully checked (approve everything by
   // default) — reset whenever the approval id changes, not on every render.
   useEffect(() => {
     if (!pendingApproval) return;
-    const checked = {};
+    const checked: Record<number, boolean> = {};
     for (const d of pendingDrafts) checked[d.vendor_id] = true;
     setApprovalChecks({ approvalId: pendingApproval.id, checked });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -452,7 +532,10 @@ export default function AgentsPage() {
               <div style={{ fontSize: 13, color: "var(--text-dim)" }}>{lastMonthResult.new_disruption.description}</div>
               <div style={{ fontSize: 11.5, marginTop: 6, color: "var(--text-dim)" }}>
                 {lastMonthResult.new_disruption.affected_route_ids.length} route(s) affected · resolves{" "}
-                {new Date(lastMonthResult.new_disruption.resolved_at).toLocaleDateString()} · full detail on the Routes page
+                {lastMonthResult.new_disruption.resolved_at
+                  ? new Date(lastMonthResult.new_disruption.resolved_at).toLocaleDateString()
+                  : "—"}{" "}
+                · full detail on the Routes page
               </div>
             </div>
 

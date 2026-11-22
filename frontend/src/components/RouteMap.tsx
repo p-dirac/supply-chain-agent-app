@@ -1,23 +1,33 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type CSSProperties } from "react";
 import { MapContainer, TileLayer, Polyline, CircleMarker, Popup, Tooltip, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
+import type { RouteLegOut } from "../types/api";
 
-function humanize(s) {
+function humanize(s: string | null | undefined): string {
   return (s || "").replace(/_/g, " ");
 }
 
 // ISO 3166-1 alpha-3 codes for the countries actually used as a route
 // origin/destination in this app. Falls back to the first 3 letters
 // uppercased for anything not listed, rather than showing nothing.
-const COUNTRY_ALPHA3 = {
+const COUNTRY_ALPHA3: Record<string, string> = {
   "China": "CHN", "Vietnam": "VNM", "South Korea": "KOR", "India": "IND",
   "Germany": "DEU", "Netherlands": "NLD", "Italy": "ITA",
   "Brazil": "BRA", "Chile": "CHL", "United States": "USA",
 };
 
-function alpha3(country) {
+function alpha3(country: string | null | undefined): string | null {
   if (!country) return null;
   return COUNTRY_ALPHA3[country] || country.slice(0, 3).toUpperCase();
+}
+
+interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+export interface DestCoord extends LatLng {
+  name: string;
 }
 
 // Leaflet draws polylines as straight lat/lng interpolation, not geodesics —
@@ -26,9 +36,9 @@ function alpha3(country) {
 // -118 < 121 numerically. This keeps each successive point within 180° of
 // the last by shifting longitude in ±360° steps, so the line always takes
 // the short way around, matching the ocean it's actually crossing.
-function unwrapPath(points) {
-  const out = [];
-  let prevLng = null;
+function unwrapPath(points: LatLng[]): [number, number][] {
+  const out: [number, number][] = [];
+  let prevLng: number | null = null;
   let offset = 0;
   for (const p of points) {
     let lng = p.lng + offset;
@@ -42,8 +52,8 @@ function unwrapPath(points) {
   return out;
 }
 
-function routeToPath(legs, destCoord) {
-  const pts = [];
+function routeToPath(legs: RouteLegOut[] | null | undefined, destCoord: DestCoord | null | undefined): [number, number][] {
+  const pts: LatLng[] = [];
   const arr = legs || [];
   for (let i = 0; i < arr.length; i++) {
     const l = arr[i];
@@ -52,7 +62,7 @@ function routeToPath(legs, destCoord) {
     // backend/app/db/ocean_routing.py), route through that instead of
     // jumping straight from the departure point to the arrival point.
     if (l.leg_type === "ocean" && Array.isArray(l.waypoints) && l.waypoints.length > 0) {
-      for (const wp of l.waypoints) pts.push({ lat: wp.lat, lng: wp.lng });
+      for (const wp of l.waypoints as Array<{ lat: number; lng: number }>) pts.push({ lat: wp.lat, lng: wp.lng });
     } else if (l.leg_type === "ocean" && arr[i - 1]?.leg_type === "ocean") {
       // A run of several consecutive ocean legs is computed as ONE
       // combined path, attached to the run's first leg; this leg is a
@@ -62,8 +72,8 @@ function routeToPath(legs, destCoord) {
       continue;
     } else if (
       l.leg_type === "canal" &&
-      arr[i - 1]?.leg_type === "ocean" && Array.isArray(arr[i - 1]?.waypoints) && arr[i - 1].waypoints.length > 0 &&
-      arr[i + 1]?.leg_type === "ocean" && Array.isArray(arr[i + 1]?.waypoints) && arr[i + 1].waypoints.length > 0
+      arr[i - 1]?.leg_type === "ocean" && Array.isArray(arr[i - 1]?.waypoints) && (arr[i - 1].waypoints?.length ?? 0) > 0 &&
+      arr[i + 1]?.leg_type === "ocean" && Array.isArray(arr[i + 1]?.waypoints) && (arr[i + 1].waypoints?.length ?? 0) > 0
     ) {
       // A canal transit is stored as one marker point roughly midway
       // between its two real sea-level mouths (the backend's ocean-leg
@@ -84,7 +94,7 @@ function routeToPath(legs, destCoord) {
   return unwrapPath(pts);
 }
 
-function FitBounds({ points }) {
+function FitBounds({ points }: { points: [number, number][] }) {
   const map = useMap();
   useEffect(() => {
     if (points.length > 0) {
@@ -94,7 +104,7 @@ function FitBounds({ points }) {
   return null;
 }
 
-const dotStyle = (color) => ({
+const dotStyle = (color: string): CSSProperties => ({
   display: "inline-block", width: 9, height: 9, borderRadius: "50%",
   background: color, marginRight: 5,
 });
@@ -102,6 +112,14 @@ const dotStyle = (color) => ({
 // Thickness (in px) of the drawn route line on the map. Tweak this to make
 // the line thicker/thinner.
 const ROUTE_LINE_WEIGHT = 1;
+
+export interface RouteMapProps {
+  primaryLegs: RouteLegOut[] | null | undefined;
+  destCoord: DestCoord | null | undefined;
+  disruptedLegIds?: Set<number>;
+  originCountry?: string | null;
+  destCountry?: string;
+}
 
 /**
  * Plots the scheduled route only (solid blue line, one marker per leg —
@@ -111,7 +129,13 @@ const ROUTE_LINE_WEIGHT = 1;
  * overlaps the first rather than adding anything; the alternates are
  * listed as text alongside the map instead.
  */
-export default function RouteMap({ primaryLegs, destCoord, disruptedLegIds, originCountry, destCountry = "United States" }) {
+export default function RouteMap({
+  primaryLegs,
+  destCoord,
+  disruptedLegIds,
+  originCountry,
+  destCountry = "United States",
+}: RouteMapProps) {
   // The destination marker must sit at the SAME (possibly longitude-shifted)
   // point as the path's last point, not at destCoord's raw, un-shifted
   // lng — otherwise, on a route whose unwrapping shifted by +/-360°, the
@@ -154,7 +178,7 @@ export default function RouteMap({ primaryLegs, destCoord, disruptedLegIds, orig
             return (
               <CircleMarker
                 key={l.id}
-                center={[l.latitude, l.longitude]}
+                center={[l.latitude as number, l.longitude as number]}
                 radius={disrupted ? 2 : 2}
                 pathOptions={{ color, fillColor: color, fillOpacity: 0.9, weight: 1 }}
               >
@@ -187,14 +211,14 @@ export default function RouteMap({ primaryLegs, destCoord, disruptedLegIds, orig
                   {destCode}
                 </Tooltip>
               )}
-              <Popup><strong>{destCoord.name}</strong> (destination warehouse)</Popup>
+              <Popup><strong>{destCoord?.name}</strong> (destination warehouse)</Popup>
             </CircleMarker>
           )}
         </MapContainer>
       </div>
       <div style={{ fontSize: 11, color: "var(--text-dim)", marginTop: 8, display: "flex", gap: 16, flexWrap: "wrap" }}>
         <span><span style={dotStyle("#2563eb")} />Scheduled route</span>
-        {disruptedLegIds?.size > 0 && <span><span style={dotStyle("#c0291e")} />Disrupted leg</span>}
+        {disruptedLegIds && disruptedLegIds.size > 0 && <span><span style={dotStyle("#c0291e")} />Disrupted leg</span>}
         <span><span style={dotStyle("#15803d")} />Destination warehouse</span>
       </div>
     </div>

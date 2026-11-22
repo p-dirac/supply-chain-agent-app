@@ -1,15 +1,18 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { api } from "../api/client.js";
-import RouteMap from "../components/RouteMap.jsx";
+import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { api } from "../api/client.ts";
+import RouteMap, { type DestCoord } from "../components/RouteMap.tsx";
+import type { DisruptionEventOut, RouteCandidateOut, RouteLegOut } from "../types/api";
 
 const REGION_ORDER = ["Asia", "Europe", "South America", "North America"];
 const MAX_ALTERNATES = 3;
+
+type LegsState = RouteLegOut[] | "loading" | "error";
 
 // Heuristic: which leg types a given disruption category plausibly hits,
 // used only to highlight the right marker(s) on the map / journey list —
 // the disruption is already correctly scoped to the route server-side
 // (RouteDisruption); this just picks which hop(s) of that route to flag.
-const CATEGORY_LEG_TYPES = {
+const CATEGORY_LEG_TYPES: Record<string, string[]> = {
   tariff: ["customs"],
   trade_war: ["customs"],
   war_conflict: ["ocean", "canal"],
@@ -30,7 +33,7 @@ const CATEGORY_LEG_TYPES = {
 // A handful of distinct colors cycled across the 15 disruption categories —
 // there are too many categories for the existing 4-variant badge classes,
 // so these are applied as inline overrides on the same `.badge` class.
-const CATEGORY_COLORS = {
+const CATEGORY_COLORS: Record<string, string> = {
   tariff: "#c2680a",
   trade_war: "#b33a9e",
   war_conflict: "#c0291e",
@@ -48,17 +51,17 @@ const CATEGORY_COLORS = {
   other: "#6b7280",
 };
 
-function categoryBadgeStyle(category) {
+function categoryBadgeStyle(category: string): CSSProperties {
   const color = CATEGORY_COLORS[category] || "#6b7280";
   return { background: `${color}22`, color };
 }
 
-function humanize(s) {
+function humanize(s: string | null | undefined): string {
   return (s || "").replace(/_/g, " ");
 }
 
-function impactSummary(d) {
-  const parts = [];
+function impactSummary(d: DisruptionEventOut): string {
+  const parts: string[] = [];
   if (d.cost_impact_pct) parts.push(`+${Math.round(d.cost_impact_pct * 100)}% cost`);
   if (d.delay_impact_days) parts.push(`+${d.delay_impact_days}d transit`);
   if (d.reliability_impact) parts.push(`-${Math.round(d.reliability_impact * 100)}% reliability`);
@@ -66,14 +69,14 @@ function impactSummary(d) {
 }
 
 export default function RoutesPage() {
-  const [candidates, setCandidates] = useState([]);
-  const [disruptions, setDisruptions] = useState([]);
-  const [warehousesByName, setWarehousesByName] = useState({});
+  const [candidates, setCandidates] = useState<RouteCandidateOut[]>([]);
+  const [disruptions, setDisruptions] = useState<DisruptionEventOut[]>([]);
+  const [warehousesByName, setWarehousesByName] = useState<Record<string, DestCoord>>({});
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
   const [regionFilter, setRegionFilter] = useState("all");
-  const [expandedRouteId, setExpandedRouteId] = useState(null);
-  const [legsByRoute, setLegsByRoute] = useState({}); // routeId -> legs[] | "loading" | "error"
+  const [expandedRouteId, setExpandedRouteId] = useState<number | null>(null);
+  const [legsByRoute, setLegsByRoute] = useState<Record<number, LegsState>>({});
 
   useEffect(() => {
     load();
@@ -96,17 +99,17 @@ export default function RoutesPage() {
         Object.fromEntries(
           warehouses
             .filter((w) => w.latitude != null && w.longitude != null)
-            .map((w) => [w.name, { lat: w.latitude, lng: w.longitude, name: w.name }])
+            .map((w) => [w.name, { lat: w.latitude as number, lng: w.longitude as number, name: w.name }])
         )
       );
     } catch (e) {
-      setError(e.message);
+      setError((e as Error).message);
     } finally {
       setLoading(false);
     }
   }
 
-  function fetchLegs(routeId) {
+  function fetchLegs(routeId: number) {
     if (legsByRoute[routeId]) return;
     setLegsByRoute((prev) => ({ ...prev, [routeId]: "loading" }));
     api
@@ -115,7 +118,7 @@ export default function RoutesPage() {
       .catch(() => setLegsByRoute((prev) => ({ ...prev, [routeId]: "error" })));
   }
 
-  function toggleExpand(candidate) {
+  function toggleExpand(candidate: RouteCandidateOut) {
     const routeId = candidate.route_id;
     if (expandedRouteId === routeId) {
       setExpandedRouteId(null);
@@ -143,14 +146,14 @@ export default function RoutesPage() {
   }, [candidates, regionFilter]);
 
   const grouped = useMemo(() => {
-    const byRegion = {};
+    const byRegion: Record<string, RouteCandidateOut[]> = {};
     for (const c of filtered) {
       const region = c.origin_region || "Other";
       if (!byRegion[region]) byRegion[region] = [];
       byRegion[region].push(c);
     }
     for (const region of Object.keys(byRegion)) {
-      byRegion[region].sort((a, b) => a.origin_country?.localeCompare(b.origin_country) || a.cost - b.cost);
+      byRegion[region].sort((a, b) => (a.origin_country?.localeCompare(b.origin_country || "") || 0) || a.cost - b.cost);
     }
     return byRegion;
   }, [filtered]);
@@ -323,9 +326,16 @@ export default function RoutesPage() {
   );
 }
 
-function RouteDetail({ candidate: c, legs, candidates, destCoord }) {
+interface RouteDetailProps {
+  candidate: RouteCandidateOut;
+  legs: LegsState | undefined;
+  candidates: RouteCandidateOut[];
+  destCoord: DestCoord | undefined;
+}
+
+function RouteDetail({ candidate: c, legs, candidates, destCoord }: RouteDetailProps) {
   const disruptedLegIds = useMemo(() => {
-    const ids = new Set();
+    const ids = new Set<number>();
     if (!Array.isArray(legs)) return ids;
     for (const d of c.active_disruptions) {
       const types = CATEGORY_LEG_TYPES[d.category] || [];
@@ -352,7 +362,7 @@ function RouteDetail({ candidate: c, legs, candidates, destCoord }) {
           cand.origin_region === c.origin_region
         )
         .sort((a, b) => {
-          const sameCountry = (cand) => (cand.origin_country === c.origin_country ? 0 : 1);
+          const sameCountry = (cand: RouteCandidateOut) => (cand.origin_country === c.origin_country ? 0 : 1);
           return sameCountry(a) - sameCountry(b) || b.composite_score - a.composite_score;
         })
         .slice(0, MAX_ALTERNATES),
@@ -390,7 +400,7 @@ function RouteDetail({ candidate: c, legs, candidates, destCoord }) {
           {c.ocean_distance_nm != null && (
             <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 10 }}>
               {c.ocean_distance_nm.toLocaleString()} nm of real, land-avoiding ocean routing
-              (${c.ocean_cost.toFixed(2)} of this lane's ${c.cost.toFixed(2)} baseline cost)
+              (${(c.ocean_cost ?? 0).toFixed(2)} of this lane's ${c.cost.toFixed(2)} baseline cost)
             </div>
           )}
           {legs === "loading" && <div style={{ fontSize: 13 }}>Loading legs…</div>}

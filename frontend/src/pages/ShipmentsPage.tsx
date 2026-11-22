@@ -1,12 +1,15 @@
 import { Fragment, useEffect, useState } from "react";
-import { api } from "../api/client.js";
-import { StatusBadge } from "./DashboardPage.jsx";
+import { api } from "../api/client.ts";
+import { StatusBadge } from "./DashboardPage.tsx";
+import type { RouteCandidateOut, ShipmentOut, ShippingRouteOut } from "../types/api";
+
+type RouteOptionsState = RouteCandidateOut[] | "loading" | "error";
 
 export default function ShipmentsPage() {
-  const [shipments, setShipments] = useState([]);
-  const [error, setError] = useState(null);
-  const [expandedId, setExpandedId] = useState(null);
-  const [routeOptions, setRouteOptions] = useState({}); // destination -> candidates[] | "loading" | "error"
+  const [shipments, setShipments] = useState<ShipmentOut[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [routeOptions, setRouteOptions] = useState<Record<string, RouteOptionsState>>({});
 
   useEffect(() => {
     load();
@@ -14,10 +17,10 @@ export default function ShipmentsPage() {
 
   function load() {
     setError(null);
-    api.listShipments().then(setShipments).catch((e) => setError(e.message));
+    api.listShipments().then(setShipments).catch((e: Error) => setError(e.message));
   }
 
-  function toggleRoutes(shipment) {
+  function toggleRoutes(shipment: ShipmentOut) {
     const id = shipment.id;
     if (expandedId === id) {
       setExpandedId(null);
@@ -70,7 +73,7 @@ export default function ShipmentsPage() {
               <tbody>
                 {shipments.map((s) => {
                   const expanded = expandedId === s.id;
-                  const options = s.destination ? routeOptions[s.destination] : null;
+                  const options = s.destination ? routeOptions[s.destination] : undefined;
                   const reliability = s.shipping_route?.reliability_score;
                   return (
                     <Fragment key={s.id}>
@@ -85,7 +88,7 @@ export default function ShipmentsPage() {
                           )}
                         </td>
                         <td>
-                          {s.origin} → {s.destination}
+                          {s.origin}: {s.destination}
                           {s.rerouted && <span className="badge badge-warn" style={{ marginLeft: 6 }}>rerouted</span>}
                         </td>
                         <td>{s.distance_km != null ? `${s.distance_km.toLocaleString()} km` : "—"}</td>
@@ -123,11 +126,27 @@ export default function ShipmentsPage() {
   );
 }
 
+interface ActualFigures {
+  cost?: number | null;
+  distance_km?: number | null;
+  avg_transit_days?: number;
+}
+
 // `actual` overrides cost/transit/distance with what the shipment itself
 // recorded (its disruption-adjusted, as-booked figures) rather than the
 // route's static baseline — relevant for the lane that was actually used;
 // the scheduled-but-not-taken lane has no such record, so it shows baseline.
-function RouteRow({ route, tag, tagClass, actual }) {
+function RouteRow({
+  route,
+  tag,
+  tagClass,
+  actual,
+}: {
+  route: ShippingRouteOut | null | undefined;
+  tag: string;
+  tagClass: string;
+  actual?: ActualFigures;
+}) {
   if (!route) return null;
   const cost = actual?.cost ?? route.cost;
   const transitDays = actual?.avg_transit_days ?? route.avg_transit_days;
@@ -137,9 +156,9 @@ function RouteRow({ route, tag, tagClass, actual }) {
       <td>{route.carrier}</td>
       <td>{route.origin}{route.origin_country ? `, ${route.origin_country}` : ""}</td>
       <td><span className="badge badge-neutral">{route.mode}</span></td>
-      <td>${cost.toFixed(2)}</td>
+      <td>${(cost ?? 0).toFixed(2)}</td>
       <td>{transitDays}d</td>
-      <td>{distanceKm.toLocaleString()} km</td>
+      <td>{(distanceKm ?? 0).toLocaleString()} km</td>
       <td>{Math.round((route.reliability_score || 0) * 100)}%</td>
       <td><span className={`badge ${tagClass}`}>{tag}</span></td>
     </tr>
@@ -150,14 +169,18 @@ function RouteRow({ route, tag, tagClass, actual }) {
 // scheduled lane and the one used are the same route — just show that one
 // row. A disruption-driven reroute shows both, with the reason explaining
 // why the agent moved off the scheduled lane.
-function transitDaysFor(shipment) {
+function transitDaysFor(shipment: ShipmentOut): number | undefined {
   if (!shipment.ship_date || !shipment.eta) return undefined;
-  const days = (new Date(shipment.eta) - new Date(shipment.ship_date)) / 86400000;
+  const days = (new Date(shipment.eta).getTime() - new Date(shipment.ship_date).getTime()) / 86400000;
   return Math.round(days * 10) / 10;
 }
 
-function DeliveredRouteComparison({ shipment }) {
-  const actual = { cost: shipment.cost, distance_km: shipment.distance_km, avg_transit_days: transitDaysFor(shipment) };
+function DeliveredRouteComparison({ shipment }: { shipment: ShipmentOut }) {
+  const actual: ActualFigures = {
+    cost: shipment.cost,
+    distance_km: shipment.distance_km,
+    avg_transit_days: transitDaysFor(shipment),
+  };
   if (!shipment.rerouted) {
     return (
       <div style={{ padding: 8 }}>
@@ -204,7 +227,13 @@ function DeliveredRouteComparison({ shipment }) {
   );
 }
 
-function RouteComparison({ options, chosenRouteId }) {
+function RouteComparison({
+  options,
+  chosenRouteId,
+}: {
+  options: RouteOptionsState | undefined;
+  chosenRouteId?: number | null;
+}) {
   if (options === "loading") {
     return <div style={{ fontSize: 13, padding: 8 }}>Scoring route options…</div>;
   }

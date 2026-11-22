@@ -3,7 +3,8 @@ import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer,
 } from "recharts";
-import { api } from "../api/client.js";
+import { api } from "../api/client.ts";
+import type { CarrierCostOut, SalesForecastOut, TopSkuOut, WarehouseOrderVolumeOut } from "../types/api";
 
 const MONTH_OPTIONS = [1, 3, 6, 12, 24];
 
@@ -20,8 +21,14 @@ const CARRIER_COLOR = "#6250d6"; // violet — carrier cost bar
 // lines (month on top, year underneath, as Ron asked for) makes each tick
 // narrower so `interval={0}` below can force every single one to render
 // without the default auto-skipping or overlap.
-function MonthYearTick({ x, y, payload }) {
-  const [mon, year] = String(payload.value).split(" ");
+interface MonthYearTickProps {
+  x?: number;
+  y?: number;
+  payload?: { value: string | number };
+}
+
+function MonthYearTick({ x, y, payload }: MonthYearTickProps) {
+  const [mon, year] = String(payload?.value ?? "").split(" ");
   return (
     <g transform={`translate(${x},${y})`}>
       <text x={0} y={0} dy={11} textAnchor="middle" fontSize={11} fill="var(--text-dim)">{mon}</text>
@@ -35,11 +42,11 @@ export default function TrendsPage() {
   const [skuMonths, setSkuMonths] = useState(12);
   const [carrierMonths, setCarrierMonths] = useState(12);
 
-  const [orderVolume, setOrderVolume] = useState(null);
-  const [salesForecast, setSalesForecast] = useState(null);
-  const [topSkus, setTopSkus] = useState(null);
-  const [carrierCost, setCarrierCost] = useState(null);
-  const [error, setError] = useState(null);
+  const [orderVolume, setOrderVolume] = useState<WarehouseOrderVolumeOut[] | null>(null);
+  const [salesForecast, setSalesForecast] = useState<SalesForecastOut | null>(null);
+  const [topSkus, setTopSkus] = useState<TopSkuOut[] | null>(null);
+  const [carrierCost, setCarrierCost] = useState<CarrierCostOut[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setError(null);
@@ -48,17 +55,17 @@ export default function TrendsPage() {
         setOrderVolume(ov);
         setSalesForecast(sf);
       })
-      .catch((e) => setError(e.message));
+      .catch((e: Error) => setError(e.message));
   }, [lineMonths]);
 
   useEffect(() => {
     setError(null);
-    api.getTopSkus(skuMonths).then(setTopSkus).catch((e) => setError(e.message));
+    api.getTopSkus(skuMonths).then(setTopSkus).catch((e: Error) => setError(e.message));
   }, [skuMonths]);
 
   useEffect(() => {
     setError(null);
-    api.getTransportationCost(carrierMonths).then(setCarrierCost).catch((e) => setError(e.message));
+    api.getTransportationCost(carrierMonths).then(setCarrierCost).catch((e: Error) => setError(e.message));
   }, [carrierMonths]);
 
   return (
@@ -179,9 +186,9 @@ export default function TrendsPage() {
               margin={{ top: 4, right: 24, left: 12, bottom: 4 }}
             >
               <CartesianGrid stroke="var(--panel-border)" horizontal={false} />
-              <XAxis type="number" tick={{ fontSize: 11 }} stroke="var(--text-dim)" tickFormatter={(v) => `$${v.toLocaleString()}`} />
+              <XAxis type="number" tick={{ fontSize: 11 }} stroke="var(--text-dim)" tickFormatter={(v: number) => `$${v.toLocaleString()}`} />
               <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} stroke="var(--text-dim)" width={150} />
-              <Tooltip contentStyle={{ fontSize: 12 }} formatter={(v) => `$${Number(v).toLocaleString()}`} />
+              <Tooltip contentStyle={{ fontSize: 12 }} formatter={(v: number | string) => `$${Number(v).toLocaleString()}`} />
               <Bar dataKey="Cost" fill={CARRIER_COLOR} radius={[0, 4, 4, 0]} barSize={22} />
             </BarChart>
           </ResponsiveContainer>
@@ -191,7 +198,12 @@ export default function TrendsPage() {
   );
 }
 
-function MonthSelect({ value, onChange }) {
+interface MonthSelectProps {
+  value: number;
+  onChange: (value: number) => void;
+}
+
+function MonthSelect({ value, onChange }: MonthSelectProps) {
   return (
     <label style={{ fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
       Last

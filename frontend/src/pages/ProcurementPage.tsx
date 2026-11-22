@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { api } from "../api/client.js";
-import { StatusBadge } from "./DashboardPage.jsx";
+import { api } from "../api/client.ts";
+import { StatusBadge } from "./DashboardPage.tsx";
+import type { PurchaseOrderOut } from "../types/api";
 
 export default function ProcurementPage() {
-  const [pos, setPos] = useState([]);
-  const [error, setError] = useState(null);
+  const [pos, setPos] = useState<PurchaseOrderOut[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     load();
@@ -12,7 +13,7 @@ export default function ProcurementPage() {
 
   function load() {
     setError(null);
-    api.listPurchaseOrders().then(setPos).catch((e) => setError(e.message));
+    api.listPurchaseOrders().then(setPos).catch((e: Error) => setError(e.message));
   }
 
   return (

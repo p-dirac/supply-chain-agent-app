@@ -1,13 +1,19 @@
 import { NavLink, Routes, Route } from "react-router-dom";
-import DashboardPage from "./pages/DashboardPage.jsx";
-import InventoryPage from "./pages/InventoryPage.jsx";
-import ProcurementPage from "./pages/ProcurementPage.jsx";
-import ShipmentsPage from "./pages/ShipmentsPage.jsx";
-import RoutesPage from "./pages/RoutesPage.jsx";
-import AgentsPage from "./pages/AgentsPage.jsx";
-import TrendsPage from "./pages/TrendsPage.jsx";
+import DashboardPage from "./pages/DashboardPage.tsx";
+import InventoryPage from "./pages/InventoryPage.tsx";
+import ProcurementPage from "./pages/ProcurementPage.tsx";
+import ShipmentsPage from "./pages/ShipmentsPage.tsx";
+import RoutesPage from "./pages/RoutesPage.tsx";
+import AgentsPage from "./pages/AgentsPage.tsx";
+import TrendsPage from "./pages/TrendsPage.tsx";
 
-const NAV_ITEMS = [
+interface NavItem {
+  to: string;
+  label: string;
+  end?: boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Dashboard", end: true },
   { to: "/inventory", label: "Inventory" },
   { to: "/procurement", label: "Procurement" },

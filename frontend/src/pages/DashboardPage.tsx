@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
-import { api } from "../api/client.js";
+import { useEffect, useState, type ReactNode } from "react";
+import { api } from "../api/client.ts";
+import type { AgentRunOut, CatalogStats, DashboardKPIs } from "../types/api";
 
 export default function DashboardPage() {
-  const [kpis, setKpis] = useState(null);
-  const [catalogStats, setCatalogStats] = useState(null);
-  const [runs, setRuns] = useState([]);
-  const [error, setError] = useState(null);
+  const [kpis, setKpis] = useState<DashboardKPIs | null>(null);
+  const [catalogStats, setCatalogStats] = useState<CatalogStats | null>(null);
+  const [runs, setRuns] = useState<AgentRunOut[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     load();
@@ -19,7 +20,7 @@ export default function DashboardPage() {
         setCatalogStats(c);
         setRuns(r.slice(0, 5));
       })
-      .catch((e) => setError(e.message));
+      .catch((e: Error) => setError(e.message));
   }
 
   return (
@@ -88,7 +89,13 @@ export default function DashboardPage() {
   );
 }
 
-function Kpi({ label, value, tone }) {
+interface KpiProps {
+  label: string;
+  value: ReactNode;
+  tone?: "bad" | "warn" | "ok";
+}
+
+function Kpi({ label, value, tone }: KpiProps) {
   return (
     <div className="kpi-card">
       <div className="kpi-value" style={{ color: tone === "bad" ? "var(--bad)" : tone === "warn" ? "var(--warn)" : undefined }}>
@@ -99,25 +106,26 @@ function Kpi({ label, value, tone }) {
   );
 }
 
-export function StatusBadge({ status }) {
-  const map = {
-    running: "badge-neutral",
-    waiting_approval: "badge-warn",
-    running_approval: "badge-neutral",
-    completed: "badge-ok",
-    failed: "badge-bad",
-    draft: "badge-neutral",
-    pending_approval: "badge-warn",
-    approved: "badge-ok",
-    rejected: "badge-bad",
-    sent: "badge-neutral",
-    received: "badge-ok",
-    cancelled: "badge-bad",
-    pending: "badge-neutral",
-    in_transit: "badge-neutral",
-    delayed: "badge-bad",
-    delivered: "badge-ok",
-    exception: "badge-bad",
-  };
-  return <span className={`badge ${map[status] || "badge-neutral"}`}>{status.replace(/_/g, " ")}</span>;
+const STATUS_BADGE_MAP: Record<string, string> = {
+  running: "badge-neutral",
+  waiting_approval: "badge-warn",
+  running_approval: "badge-neutral",
+  completed: "badge-ok",
+  failed: "badge-bad",
+  draft: "badge-neutral",
+  pending_approval: "badge-warn",
+  approved: "badge-ok",
+  rejected: "badge-bad",
+  sent: "badge-neutral",
+  received: "badge-ok",
+  cancelled: "badge-bad",
+  pending: "badge-neutral",
+  in_transit: "badge-neutral",
+  delayed: "badge-bad",
+  delivered: "badge-ok",
+  exception: "badge-bad",
+};
+
+export function StatusBadge({ status }: { status: string }) {
+  return <span className={`badge ${STATUS_BADGE_MAP[status] || "badge-neutral"}`}>{status.replace(/_/g, " ")}</span>;
 }
