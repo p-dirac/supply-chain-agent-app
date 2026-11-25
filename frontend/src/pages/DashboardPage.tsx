@@ -78,7 +78,14 @@ export default function DashboardPage() {
                   <td>{r.id}</td>
                   <td>{r.trigger}</td>
                   <td><StatusBadge status={r.status} /></td>
-                  <td>{new Date(r.started_at).toLocaleString()}</td>
+                  <td>
+                    {new Date(r.started_at).toLocaleString()}
+                    {r.sim_date && (
+                      <span style={{ color: "var(--text-dim)", opacity: 0.75 }}>
+                        {" "}(sim-date: {new Date(r.sim_date + "T00:00:00").toLocaleDateString()})
+                      </span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
