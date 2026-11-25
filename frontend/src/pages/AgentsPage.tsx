@@ -150,10 +150,21 @@ function RunTimeline({ messages, warehousesByName }: RunTimelineProps) {
     <div className="timeline">
       {blocks.map((b) =>
         b.type === "single" ? (
-          <MessageRow key={b.message.id} m={b.message} />
+          // Prefixed so this never collides with a PoBlock's "po-<id>" key
+          // below — message ids and purchase-order ids are independent
+          // auto-increment sequences from different tables, so a plain
+          // message.id and a plain poId can (and in practice do) share the
+          // same integer, e.g. message id 2 and PO id 2 in the same run.
+          // React keys everything in this one list together, so an
+          // unprefixed collision made it treat a "single" block and a "po"
+          // block as the same element across renders — which is what
+          // produced the duplicated-looking sections when switching
+          // between runs (React's reconciler carried over stale content
+          // from whichever block had used that key in the previous run).
+          <MessageRow key={`m-${b.message.id}`} m={b.message} />
         ) : (
           <div
-            key={b.poId}
+            key={`po-${b.poId}`}
             style={{
               border: `1px solid ${b.rerouted ? "var(--warn)" : "var(--panel-border)"}`,
               borderRadius: 10,

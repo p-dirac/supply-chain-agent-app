@@ -112,30 +112,39 @@ DUAL_WAREHOUSE_PRODUCT_NAME = "Pallet Wrap"
 # (Simplification: lanes are keyed by destination warehouse only, not by
 # vendor origin, since the current schema doesn't carry a vendor location —
 # good enough to give the agent real trade-offs to reason about.)
+#
+# Every origin here is a real, named city, distinct from the destination
+# warehouse's own city (Warehouse.location, set above) — a "regional hub"
+# lane is a short feeder route from a nearby city in the same state, and a
+# "national DC" lane is a longer-haul route out of one of two major
+# logistics-hub cities (Dallas, TX and Cincinnati, OH) shared across
+# multiple destinations. Keeping these distinct from the destination city
+# avoids a route reading as a same-city-to-itself shipment on the Routes
+# page.
 ROUTE_TEMPLATES = {
-    "Main Distribution Center": [
-        ("Regional Hub, OH", "UPS Ground", 180, 95.0, 2.5, 0.96),
-        ("Regional Hub, OH", "FedEx Freight", 180, 140.0, 1.5, 0.93),
-        ("Regional Hub, OH", "YRC Freight", 180, 70.0, 4.0, 0.85),
-        ("National DC, TX", "Schneider National", 1450, 410.0, 3.0, 0.90),
+    "Main Distribution Center": [  # destination: Columbus, OH
+        ("Dayton, OH", "UPS Ground", 180, 95.0, 2.5, 0.96),
+        ("Dayton, OH", "FedEx Freight", 180, 140.0, 1.5, 0.93),
+        ("Dayton, OH", "YRC Freight", 180, 70.0, 4.0, 0.85),
+        ("Dallas, TX", "Schneider National", 1450, 410.0, 3.0, 0.90),
     ],
-    "West Coast Hub": [
-        ("Regional Hub, NV", "UPS Ground", 450, 180.0, 3.0, 0.94),
-        ("Regional Hub, NV", "FedEx Freight", 450, 260.0, 1.8, 0.92),
-        ("Regional Hub, NV", "Old Dominion Freight", 450, 150.0, 4.5, 0.88),
-        ("National DC, TX", "Schneider National", 1900, 520.0, 3.5, 0.89),
+    "West Coast Hub": [  # destination: Reno, NV
+        ("Las Vegas, NV", "UPS Ground", 450, 180.0, 3.0, 0.94),
+        ("Las Vegas, NV", "FedEx Freight", 450, 260.0, 1.8, 0.92),
+        ("Las Vegas, NV", "Old Dominion Freight", 450, 150.0, 4.5, 0.88),
+        ("Dallas, TX", "Schneider National", 1900, 520.0, 3.5, 0.89),
     ],
-    "Austin, TX": [
-        ("Regional Hub, TX", "UPS Ground", 150, 85.0, 2.0, 0.96),
-        ("Regional Hub, TX", "FedEx Freight", 150, 125.0, 1.3, 0.93),
-        ("Regional Hub, TX", "YRC Freight", 150, 60.0, 3.5, 0.85),
-        ("National DC, OH", "Schneider National", 1750, 480.0, 3.5, 0.89),
+    "Austin, TX": [  # destination: Austin, TX
+        ("San Antonio, TX", "UPS Ground", 150, 85.0, 2.0, 0.96),
+        ("San Antonio, TX", "FedEx Freight", 150, 125.0, 1.3, 0.93),
+        ("San Antonio, TX", "YRC Freight", 150, 60.0, 3.5, 0.85),
+        ("Cincinnati, OH", "Schneider National", 1750, 480.0, 3.5, 0.89),
     ],
-    "Columbia, SC": [
-        ("Regional Hub, SC", "UPS Ground", 140, 80.0, 2.0, 0.96),
-        ("Regional Hub, SC", "FedEx Freight", 140, 120.0, 1.3, 0.93),
-        ("Regional Hub, SC", "Old Dominion Freight", 140, 65.0, 3.2, 0.87),
-        ("National DC, OH", "Schneider National", 650, 260.0, 2.0, 0.91),
+    "Columbia, SC": [  # destination: Columbia, SC
+        ("Greenville, SC", "UPS Ground", 140, 80.0, 2.0, 0.96),
+        ("Greenville, SC", "FedEx Freight", 140, 120.0, 1.3, 0.93),
+        ("Greenville, SC", "Old Dominion Freight", 140, 65.0, 3.2, 0.87),
+        ("Cincinnati, OH", "Schneider National", 650, 260.0, 2.0, 0.91),
     ],
 }
 
