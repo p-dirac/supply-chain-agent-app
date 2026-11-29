@@ -8,6 +8,10 @@ node_modules/
 frontend/dist/
 *.tsbuildinfo
 
+# Logs (process logs + agent reasoning + frontend error reports)
+backend/logs/
+frontend/logs/
+
 # Env
 .env
 

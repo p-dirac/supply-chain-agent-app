@@ -30,25 +30,62 @@ import type {
   WarehouseOut,
 } from "../types/api";
 
+import { reportClientError } from "../errorReporting.ts";
+
 const BASE: string = import.meta.env.VITE_API_BASE_URL || "";
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${BASE}/api${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/api${path}`, {
+      headers: { "Content-Type": "application/json" },
+      ...options,
+    });
+  } catch (e) {
+    // fetch() itself threw — a real network-level failure (nothing
+    // listening at all, CORS, DNS, offline, etc.), as opposed to a response
+    // that came back but wasn't what we expected (handled below).
+    const message = `Could not reach the API (network error) — is the backend running? (${(e as Error).message})`;
+    reportClientError(message, "fetch:network");
+    throw new Error(message);
+  }
+
   if (!res.ok) {
     let detail = res.statusText;
     try {
       const body = await res.json();
       detail = body.detail || detail;
     } catch {
-      /* ignore */
+      /* response body wasn't JSON either — fall back to statusText above */
     }
-    throw new Error(`${res.status} ${detail}`);
+    const message = `${res.status} ${detail}`;
+    reportClientError(`${path} -> ${message}`, "fetch:error-status");
+    throw new Error(message);
   }
+
   if (res.status === 204) return null as T;
-  return res.json() as Promise<T>;
+
+  // A 2xx status with a non-JSON body means the request didn't actually
+  // reach the FastAPI backend — most commonly, the backend isn't running
+  // (or crashed on startup), so Vite's own dev server answered instead
+  // (typically with its own index.html). Without this check, the raw
+  // failure here is a cryptic native error like "JSON.parse: unexpected
+  // character at line 1 column 1 of the JSON data", which is what this
+  // replaces.
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    const message = `Got a non-JSON response from ${path} — the backend may not be running or reachable. Check the backend's console/log (backend/logs/backend.log).`;
+    reportClientError(message, "fetch:non-json-response");
+    throw new Error(message);
+  }
+
+  try {
+    return (await res.json()) as T;
+  } catch (e) {
+    const message = `Could not parse the response from ${path} as JSON (${(e as Error).message}). The backend may not be running or returned something unexpected.`;
+    reportClientError(message, "fetch:json-parse");
+    throw new Error(message);
+  }
 }
 
 export const api = {

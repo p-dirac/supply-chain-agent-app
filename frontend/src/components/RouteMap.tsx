@@ -21,6 +21,34 @@ function alpha3(country: string | null | undefined): string | null {
   return COUNTRY_ALPHA3[country] || country.slice(0, 3).toUpperCase();
 }
 
+// Base map tiles. Plain OpenStreetMap raster tiles bake country-name labels
+// directly into the tile images at each country's own fixed label anchor
+// point — there's no Leaflet-side control over them, and whether one shows
+// up for a given route just depends on whether that anchor happens to fall
+// inside the auto-fitted view (which is why, e.g., European country names
+// often show up here while an Asian country's doesn't, for the exact same
+// kind of route). That collides with our own country-code pills
+// (COUNTRY_ALPHA3 above), so when a CARTO API key is configured
+// (VITE_CARTO_API_KEY — see .env.example; carto.com/basemaps, free, no
+// signup cost for non-commercial use) we switch to CARTO's Voyager
+// "no labels" style instead: same colorful look as the OSM tiles we had,
+// just with all text labels stripped out of the basemap itself, so our
+// pills are the only labels on the map anywhere. Without a key configured,
+// this falls back to the plain OSM tiles (with their baked-in labels) so
+// the map still works out of the box.
+const CARTO_KEY: string = import.meta.env.VITE_CARTO_API_KEY || "";
+const TILE_LAYER = CARTO_KEY
+  ? {
+      url: `https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, ' +
+        '&copy; <a href="https://carto.com/attributions">CARTO</a>',
+    }
+  : {
+      url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    };
+
 interface LatLng {
   lat: number;
   lng: number;
@@ -163,10 +191,7 @@ export default function RouteMap({
           style={{ height: "100%", width: "100%" }}
           scrollWheelZoom={false}
         >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
+          <TileLayer attribution={TILE_LAYER.attribution} url={TILE_LAYER.url} />
           <FitBounds points={primaryPath} />
 
           <Polyline positions={primaryPath} pathOptions={{ color: "#2563eb", weight: ROUTE_LINE_WEIGHT, opacity: 0.95 }} />

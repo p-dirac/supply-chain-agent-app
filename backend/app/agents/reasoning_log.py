@@ -22,6 +22,7 @@ Plain text on purpose — this is meant to be opened and read, not parsed by
 a log aggregator. Controlled by `agent_reasoning_log_path` in settings.
 """
 import logging
+import logging.handlers
 from pathlib import Path
 
 from app.core.config import get_settings
@@ -42,7 +43,14 @@ def _get_logger() -> logging.Logger:
     logger.setLevel(logging.INFO)
     logger.propagate = False
     if not logger.handlers:
-        handler = logging.FileHandler(log_path, encoding="utf-8")
+        # RotatingFileHandler caps this file at 10MB and keeps 3 rotated
+        # backups (agent_reasoning.log.1, .2, .3) before the oldest is
+        # discarded. Capped higher than frontend_errors.log since each
+        # entry here carries a full prompt + raw model response, not just
+        # a short message.
+        handler = logging.handlers.RotatingFileHandler(
+            log_path, maxBytes=10_000_000, backupCount=3, encoding="utf-8"
+        )
         handler.setFormatter(logging.Formatter("%(asctime)s  %(message)s", datefmt="%Y-%m-%d %H:%M:%S"))
         logger.addHandler(handler)
     _logger = logger

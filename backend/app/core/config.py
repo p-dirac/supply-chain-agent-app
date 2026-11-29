@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     # only carries the one-sentence rationale, not the full trail.
     agent_reasoning_log_path: str = "logs/agent_reasoning.log"
 
+    # Browser-side errors reported by the frontend (uncaught exceptions,
+    # unhandled promise rejections, failed API calls) — see
+    # app/api/routes/client_errors.py and frontend/src/errorReporting.ts.
+    # Separate from agent_reasoning_log_path above: this captures what went
+    # wrong in the user's browser tab, not AI decision traces.
+    frontend_error_log_path: str = "logs/frontend_errors.log"
+
     # Time-evolver simulation (Next Month button on the Agent Workflow page)
     sim_sales_reduction_min_pct: float = 10
     sim_sales_reduction_max_pct: float = 60
