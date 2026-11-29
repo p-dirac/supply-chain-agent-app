@@ -8729,3 +8729,1008 @@ decision source: deterministic (best composite score)
 chosen: Hapag-Lloyd via Port of Hamburg
 rationale: Best deterministic score on cost/transit-time/reliability (0.979).
 
+2026-11-29 10:36:38  --- AI attempt | run #1 | supplier_scoring | SKU-52581 (Steel Bracket) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-52581 (Steel Bracket)
+Options:
+- id 2: EuroTech Fasteners GmbH, $63.45/unit, 11-day lead time, 90% reliability, min order 10, composite score 0.67
+- id 1: Pacific Components Inc., $81.58/unit, 7-day lead time, 76% reliability, min order 25, composite score 0.528
+raw model response:
+{"choice_id": "2", "rationale": "EuroTech Fasteners GmbH offers a lower unit cost, shorter lead time, and higher reliability compared to Pacific Components Inc."}
+outcome: chose id 2
+
+2026-11-29 10:36:38  === final decision | run #1 | supplier_scoring | SKU-52581 (Steel Bracket) ===
+candidates considered:
+- id 2: EuroTech Fasteners GmbH, $63.45/unit, 11-day lead time, 90% reliability, min order 10, composite score 0.67
+- id 1: Pacific Components Inc., $81.58/unit, 7-day lead time, 76% reliability, min order 25, composite score 0.528
+decision source: AI (qwen2.5:7b)
+chosen: EuroTech Fasteners GmbH
+rationale: EuroTech Fasteners GmbH offers a lower unit cost, shorter lead time, and higher reliability compared to Pacific Components Inc.
+
+2026-11-29 10:36:39  --- AI attempt | run #1 | supplier_scoring | SKU-35093 (Corrugated Box - Large) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-35093 (Corrugated Box - Large)
+Options:
+- id 5: Northstar Industrial, $83.08/unit, 9-day lead time, 93% reliability, min order 10, composite score 0.904
+- id 3: Shenzhen Precision Components, $96.02/unit, 8-day lead time, 88% reliability, min order 25, composite score 0.7579
+- id 4: Summit Manufacturing, $108.20/unit, 12-day lead time, 76% reliability, min order 10, composite score 0.228
+raw model response:
+{"choice_id": "5", "rationale": "Northstar Industrial offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability."}
+outcome: chose id 5
+
+2026-11-29 10:36:39  === final decision | run #1 | supplier_scoring | SKU-35093 (Corrugated Box - Large) ===
+candidates considered:
+- id 5: Northstar Industrial, $83.08/unit, 9-day lead time, 93% reliability, min order 10, composite score 0.904
+- id 3: Shenzhen Precision Components, $96.02/unit, 8-day lead time, 88% reliability, min order 25, composite score 0.7579
+- id 4: Summit Manufacturing, $108.20/unit, 12-day lead time, 76% reliability, min order 10, composite score 0.228
+decision source: AI (qwen2.5:7b)
+chosen: Northstar Industrial
+rationale: Northstar Industrial offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability.
+
+2026-11-29 10:36:40  --- AI attempt | run #1 | supplier_scoring | SKU-94098 (Hex Bolt M8) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-94098 (Hex Bolt M8)
+Options:
+- id 13: BlueRiver Logistics Parts, $89.91/unit, 16-day lead time, 77% reliability, min order 50, composite score 0.631
+- id 12: Shenzhen Precision Components, $99.56/unit, 11-day lead time, 88% reliability, min order 25, composite score 0.564
+raw model response:
+{"choice_id": "13", "rationale": "BlueRiver Logistics Parts offers a lower unit cost and acceptable reliability with a slightly longer lead time."}
+outcome: chose id 13
+
+2026-11-29 10:36:40  === final decision | run #1 | supplier_scoring | SKU-94098 (Hex Bolt M8) ===
+candidates considered:
+- id 13: BlueRiver Logistics Parts, $89.91/unit, 16-day lead time, 77% reliability, min order 50, composite score 0.631
+- id 12: Shenzhen Precision Components, $99.56/unit, 11-day lead time, 88% reliability, min order 25, composite score 0.564
+decision source: AI (qwen2.5:7b)
+chosen: BlueRiver Logistics Parts
+rationale: BlueRiver Logistics Parts offers a lower unit cost and acceptable reliability with a slightly longer lead time.
+
+2026-11-29 10:36:41  --- AI attempt | run #1 | supplier_scoring | SKU-41245 (Aluminum Sheet 2mm) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-41245 (Aluminum Sheet 2mm)
+Options:
+- id 14: BlueRiver Logistics Parts, $8.69/unit, 12-day lead time, 77% reliability, min order 10, composite score 0.631
+- id 15: Andes Materials S.A., $10.77/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.54
+raw model response:
+{"choice_id": "14", "rationale": "BlueRiver Logistics Parts offers a lower unit cost and better reliability despite the slightly longer lead time."}
+outcome: chose id 14
+
+2026-11-29 10:36:41  === final decision | run #1 | supplier_scoring | SKU-41245 (Aluminum Sheet 2mm) ===
+candidates considered:
+- id 14: BlueRiver Logistics Parts, $8.69/unit, 12-day lead time, 77% reliability, min order 10, composite score 0.631
+- id 15: Andes Materials S.A., $10.77/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.54
+decision source: AI (qwen2.5:7b)
+chosen: BlueRiver Logistics Parts
+rationale: BlueRiver Logistics Parts offers a lower unit cost and better reliability despite the slightly longer lead time.
+
+2026-11-29 10:36:42  --- AI attempt | run #1 | supplier_scoring | SKU-51856 (Copper Wire Spool) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-51856 (Copper Wire Spool)
+Options:
+- id 25: EuroTech Fasteners GmbH, $100.03/unit, 9-day lead time, 90% reliability, min order 1, composite score 0.97
+- id 24: Hanoi Textile & Hardware Co., $107.10/unit, 11-day lead time, 79% reliability, min order 10, composite score 0.237
+raw model response:
+{"choice_id": "25", "rationale": "EuroTech Fasteners GmbH offers a lower unit cost, shorter lead time, and higher reliability compared to Hanoi Textile & Hardware Co."}
+outcome: chose id 25
+
+2026-11-29 10:36:42  === final decision | run #1 | supplier_scoring | SKU-51856 (Copper Wire Spool) ===
+candidates considered:
+- id 25: EuroTech Fasteners GmbH, $100.03/unit, 9-day lead time, 90% reliability, min order 1, composite score 0.97
+- id 24: Hanoi Textile & Hardware Co., $107.10/unit, 11-day lead time, 79% reliability, min order 10, composite score 0.237
+decision source: AI (qwen2.5:7b)
+chosen: EuroTech Fasteners GmbH
+rationale: EuroTech Fasteners GmbH offers a lower unit cost, shorter lead time, and higher reliability compared to Hanoi Textile & Hardware Co.
+
+2026-11-29 10:36:43  --- AI attempt | run #1 | supplier_scoring | SKU-84259 (Safety Gloves (pair)) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-84259 (Safety Gloves (pair))
+Options:
+- id 28: Pacific Components Inc., $70.08/unit, 4-day lead time, 76% reliability, min order 50, composite score 0.928
+- id 26: Atlas Materials Group, $84.94/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.655
+- id 27: Meridian Supply Co., $94.63/unit, 11-day lead time, 81% reliability, min order 10, composite score 0.243
+raw model response:
+{"choice_id": "28", "rationale": "Pacific Components Inc. offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability."}
+outcome: chose id 28
+
+2026-11-29 10:36:43  === final decision | run #1 | supplier_scoring | SKU-84259 (Safety Gloves (pair)) ===
+candidates considered:
+- id 28: Pacific Components Inc., $70.08/unit, 4-day lead time, 76% reliability, min order 50, composite score 0.928
+- id 26: Atlas Materials Group, $84.94/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.655
+- id 27: Meridian Supply Co., $94.63/unit, 11-day lead time, 81% reliability, min order 10, composite score 0.243
+decision source: AI (qwen2.5:7b)
+chosen: Pacific Components Inc.
+rationale: Pacific Components Inc. offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability.
+
+2026-11-29 10:36:43  --- AI attempt | run #1 | supplier_scoring | SKU-18301 (Industrial Adhesive Tube) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-18301 (Industrial Adhesive Tube)
+Options:
+- id 38: BlueRiver Logistics Parts, $27.21/unit, 16-day lead time, 77% reliability, min order 25, composite score 0.631
+- id 37: Pacific Components Inc., $28.92/unit, 2-day lead time, 76% reliability, min order 1, composite score 0.528
+raw model response:
+{"choice_id": "38", "rationale": "BlueRiver Logistics Parts offers a shorter lead time and higher reliability compared to Pacific Components Inc., despite a slightly lower composite score."}
+outcome: chose id 38
+
+2026-11-29 10:36:43  === final decision | run #1 | supplier_scoring | SKU-18301 (Industrial Adhesive Tube) ===
+candidates considered:
+- id 38: BlueRiver Logistics Parts, $27.21/unit, 16-day lead time, 77% reliability, min order 25, composite score 0.631
+- id 37: Pacific Components Inc., $28.92/unit, 2-day lead time, 76% reliability, min order 1, composite score 0.528
+decision source: AI (qwen2.5:7b)
+chosen: BlueRiver Logistics Parts
+rationale: BlueRiver Logistics Parts offers a shorter lead time and higher reliability compared to Pacific Components Inc., despite a slightly lower composite score.
+
+2026-11-29 10:36:45  --- AI attempt | run #1 | supplier_scoring | SKU-34438 (DC Motor) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-34438 (DC Motor)
+Options:
+- id 46: Shenzhen Precision Components, $32.23/unit, 9-day lead time, 88% reliability, min order 25, composite score 0.664
+- id 47: Atlas Materials Group, $32.40/unit, 2-day lead time, 80% reliability, min order 10, composite score 0.54
+raw model response:
+{"choice_id": "46", "rationale": "Shenzhen Precision Components offers a better balance with lower cost, shorter adjusted lead time due to higher reliability, despite the slightly higher unit cost."}
+outcome: chose id 46
+
+2026-11-29 10:36:45  === final decision | run #1 | supplier_scoring | SKU-34438 (DC Motor) ===
+candidates considered:
+- id 46: Shenzhen Precision Components, $32.23/unit, 9-day lead time, 88% reliability, min order 25, composite score 0.664
+- id 47: Atlas Materials Group, $32.40/unit, 2-day lead time, 80% reliability, min order 10, composite score 0.54
+decision source: AI (qwen2.5:7b)
+chosen: Shenzhen Precision Components
+rationale: Shenzhen Precision Components offers a better balance with lower cost, shorter adjusted lead time due to higher reliability, despite the slightly higher unit cost.
+
+2026-11-29 10:36:46  --- AI attempt | run #1 | supplier_scoring | SKU-97912 (Infrared Sensor) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-97912 (Infrared Sensor)
+Options:
+- id 50: Meridian Supply Co., $11.74/unit, 8-day lead time, 81% reliability, min order 25, composite score 0.743
+- id 48: Northstar Industrial, $15.05/unit, 4-day lead time, 93% reliability, min order 25, composite score 0.579
+- id 49: Hanoi Textile & Hardware Co., $13.93/unit, 10-day lead time, 79% reliability, min order 1, composite score 0.3723
+raw model response:
+{"choice_id": "50", "rationale": "Meridian Supply Co. offers a balanced score with reasonable cost, short lead time, and decent reliability."}
+outcome: chose id 50
+
+2026-11-29 10:36:46  === final decision | run #1 | supplier_scoring | SKU-97912 (Infrared Sensor) ===
+candidates considered:
+- id 50: Meridian Supply Co., $11.74/unit, 8-day lead time, 81% reliability, min order 25, composite score 0.743
+- id 48: Northstar Industrial, $15.05/unit, 4-day lead time, 93% reliability, min order 25, composite score 0.579
+- id 49: Hanoi Textile & Hardware Co., $13.93/unit, 10-day lead time, 79% reliability, min order 1, composite score 0.3723
+decision source: AI (qwen2.5:7b)
+chosen: Meridian Supply Co.
+rationale: Meridian Supply Co. offers a balanced score with reasonable cost, short lead time, and decent reliability.
+
+2026-11-29 10:36:47  --- AI attempt | run #1 | supplier_scoring | SKU-52350 (Servo Motor) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-52350 (Servo Motor)
+Options:
+- id 57: Hanoi Textile & Hardware Co., $20.99/unit, 14-day lead time, 79% reliability, min order 50, composite score 0.637
+- id 58: EuroTech Fasteners GmbH, $24.22/unit, 13-day lead time, 90% reliability, min order 10, composite score 0.57
+raw model response:
+{"choice_id": "58", "rationale": "Despite the higher unit cost and lower minimum order, EuroTech Fasteners GmbH offers better reliability and a slightly shorter lead time."}
+outcome: chose id 58
+
+2026-11-29 10:36:47  === final decision | run #1 | supplier_scoring | SKU-52350 (Servo Motor) ===
+candidates considered:
+- id 57: Hanoi Textile & Hardware Co., $20.99/unit, 14-day lead time, 79% reliability, min order 50, composite score 0.637
+- id 58: EuroTech Fasteners GmbH, $24.22/unit, 13-day lead time, 90% reliability, min order 10, composite score 0.57
+decision source: AI (qwen2.5:7b)
+chosen: EuroTech Fasteners GmbH
+rationale: Despite the higher unit cost and lower minimum order, EuroTech Fasteners GmbH offers better reliability and a slightly shorter lead time.
+
+2026-11-29 10:37:12  --- AI attempt | run #1 | logistics | PO 2 (EuroTech Fasteners GmbH) -> Main Distribution Center ---
+system prompt:
+You are the logistics agent in a supply-chain AI pipeline. Choose the best shipping route for this purchase order, weighing cost, transit time, and carrier reliability together. Each option's 'effective' cost/transit/reliability already accounts for any active real-world disruptions on that lane (tariffs, strikes, canal restrictions, congestion, weather, etc.) — judge options on those effective figures, not the baseline ones, and prefer avoiding lanes with active disruptions when a comparable undisrupted option exists. If you pick a route other than the one marked SCHEDULED below, your rationale MUST say why — name the disruption that made the scheduled lane worse and the cost/time this alternate saves. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Purchase order total: $29108.96
+Destination: Main Distribution Center
+SCHEDULED (best lane with zero disruptions): id 31
+Route options:
+- id 31: Maersk (ocean) via Port of Rotterdam, Netherlands, baseline $885.22/12.7d → effective $885.22/12.7d, 95% on-time
+- id 29: Hapag-Lloyd (ocean) via Port of Hamburg, Germany, baseline $909.58/13.1d → effective $909.58/13.1d, 94% on-time
+- id 41: Maersk (multimodal) via Port of Rotterdam, Germany, baseline $885.22/13.7d → effective $885.22/13.7d, 92% on-time
+- id 30: ZIM (ocean) via Port of Bremerhaven, Germany, baseline $947.10/13.7d → effective $947.10/13.7d, 93% on-time
+- id 42: Hapag-Lloyd (multimodal) via Port of Hamburg, Italy, baseline $909.58/15.1d → effective $909.58/15.1d, 90% on-time
+- id 32: MSC (ocean) via Port of Genoa, Italy, baseline $988.68/14.4d → effective $988.68/14.4d, 90% on-time
+raw model response:
+{"choice_id": "id 31", "rationale": "The scheduled lane via Port of Rotterdam has the same cost and slightly shorter transit time with higher reliability compared to other options."}
+outcome: FAILED — response named id 'id 31', which is not one of the valid candidates
+
+2026-11-29 10:37:12  === final decision | run #1 | logistics | PO 2 (EuroTech Fasteners GmbH) -> Main Distribution Center ===
+candidates considered:
+- id 31: Maersk (ocean) via Port of Rotterdam, Netherlands, baseline $885.22/12.7d → effective $885.22/12.7d, 95% on-time
+- id 29: Hapag-Lloyd (ocean) via Port of Hamburg, Germany, baseline $909.58/13.1d → effective $909.58/13.1d, 94% on-time
+- id 41: Maersk (multimodal) via Port of Rotterdam, Germany, baseline $885.22/13.7d → effective $885.22/13.7d, 92% on-time
+- id 30: ZIM (ocean) via Port of Bremerhaven, Germany, baseline $947.10/13.7d → effective $947.10/13.7d, 93% on-time
+- id 42: Hapag-Lloyd (multimodal) via Port of Hamburg, Italy, baseline $909.58/15.1d → effective $909.58/15.1d, 90% on-time
+- id 32: MSC (ocean) via Port of Genoa, Italy, baseline $988.68/14.4d → effective $988.68/14.4d, 90% on-time
+decision source: deterministic (best composite score)
+chosen: Maersk via Port of Rotterdam
+rationale: Best deterministic score on cost/transit-time/reliability (0.985).
+
+2026-11-29 10:37:13  --- AI attempt | run #1 | logistics | PO 3 (Northstar Industrial) -> West Coast Hub ---
+system prompt:
+You are the logistics agent in a supply-chain AI pipeline. Choose the best shipping route for this purchase order, weighing cost, transit time, and carrier reliability together. Each option's 'effective' cost/transit/reliability already accounts for any active real-world disruptions on that lane (tariffs, strikes, canal restrictions, congestion, weather, etc.) — judge options on those effective figures, not the baseline ones, and prefer avoiding lanes with active disruptions when a comparable undisrupted option exists. If you pick a route other than the one marked SCHEDULED below, your rationale MUST say why — name the disruption that made the scheduled lane worse and the cost/time this alternate saves. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Purchase order total: $20271.52
+Destination: West Coast Hub
+SCHEDULED (best lane with zero disruptions): id 6
+Route options:
+- id 6: FedEx Freight (truck) via Las Vegas, NV, United States, baseline $260.00/1.8d → effective $260.00/1.8d, 92% on-time
+- id 5: UPS Ground (truck) via Las Vegas, NV, United States, baseline $180.00/3.0d → effective $180.00/3.0d, 94% on-time
+- id 7: Old Dominion Freight (truck) via Las Vegas, NV, United States, baseline $150.00/4.5d → effective $150.00/4.5d, 88% on-time
+- id 8: Schneider National (truck) via Dallas, TX, United States, baseline $520.00/3.5d → effective $520.00/3.5d, 89% on-time
+raw model response:
+{"choice_id": "id 6", "rationale": "The FedEx Freight lane is chosen as it has the lowest effective cost and a reasonable transit time despite the slightly higher reliability compared to other truck options."}
+outcome: FAILED — response named id 'id 6', which is not one of the valid candidates
+
+2026-11-29 10:37:13  === final decision | run #1 | logistics | PO 3 (Northstar Industrial) -> West Coast Hub ===
+candidates considered:
+- id 6: FedEx Freight (truck) via Las Vegas, NV, United States, baseline $260.00/1.8d → effective $260.00/1.8d, 92% on-time
+- id 5: UPS Ground (truck) via Las Vegas, NV, United States, baseline $180.00/3.0d → effective $180.00/3.0d, 94% on-time
+- id 7: Old Dominion Freight (truck) via Las Vegas, NV, United States, baseline $150.00/4.5d → effective $150.00/4.5d, 88% on-time
+- id 8: Schneider National (truck) via Dallas, TX, United States, baseline $520.00/3.5d → effective $520.00/3.5d, 89% on-time
+decision source: deterministic (best composite score)
+chosen: FedEx Freight via Las Vegas, NV
+rationale: Best deterministic score on cost/transit-time/reliability (0.8719).
+
+2026-11-29 10:37:14  --- AI attempt | run #1 | logistics | PO 4 (BlueRiver Logistics Parts) -> West Coast Hub ---
+system prompt:
+You are the logistics agent in a supply-chain AI pipeline. Choose the best shipping route for this purchase order, weighing cost, transit time, and carrier reliability together. Each option's 'effective' cost/transit/reliability already accounts for any active real-world disruptions on that lane (tariffs, strikes, canal restrictions, congestion, weather, etc.) — judge options on those effective figures, not the baseline ones, and prefer avoiding lanes with active disruptions when a comparable undisrupted option exists. If you pick a route other than the one marked SCHEDULED below, your rationale MUST say why — name the disruption that made the scheduled lane worse and the cost/time this alternate saves. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Purchase order total: $41245.71
+Destination: West Coast Hub
+SCHEDULED (best lane with zero disruptions): id 6
+Route options:
+- id 6: FedEx Freight (truck) via Las Vegas, NV, United States, baseline $260.00/1.8d → effective $260.00/1.8d, 92% on-time
+- id 5: UPS Ground (truck) via Las Vegas, NV, United States, baseline $180.00/3.0d → effective $180.00/3.0d, 94% on-time
+- id 7: Old Dominion Freight (truck) via Las Vegas, NV, United States, baseline $150.00/4.5d → effective $150.00/4.5d, 88% on-time
+- id 8: Schneider National (truck) via Dallas, TX, United States, baseline $520.00/3.5d → effective $520.00/3.5d, 89% on-time
+raw model response:
+{"choice_id": "id 6", "rationale": "The FedEx Freight lane is chosen as it has the same transit time and lower cost compared to UPS Ground while maintaining a high on-time reliability."}
+outcome: FAILED — response named id 'id 6', which is not one of the valid candidates
+
+2026-11-29 10:37:14  === final decision | run #1 | logistics | PO 4 (BlueRiver Logistics Parts) -> West Coast Hub ===
+candidates considered:
+- id 6: FedEx Freight (truck) via Las Vegas, NV, United States, baseline $260.00/1.8d → effective $260.00/1.8d, 92% on-time
+- id 5: UPS Ground (truck) via Las Vegas, NV, United States, baseline $180.00/3.0d → effective $180.00/3.0d, 94% on-time
+- id 7: Old Dominion Freight (truck) via Las Vegas, NV, United States, baseline $150.00/4.5d → effective $150.00/4.5d, 88% on-time
+- id 8: Schneider National (truck) via Dallas, TX, United States, baseline $520.00/3.5d → effective $520.00/3.5d, 89% on-time
+decision source: deterministic (best composite score)
+chosen: FedEx Freight via Las Vegas, NV
+rationale: Best deterministic score on cost/transit-time/reliability (0.8719).
+
+2026-11-29 10:37:15  --- AI attempt | run #1 | logistics | PO 5 (Pacific Components Inc.) -> West Coast Hub ---
+system prompt:
+You are the logistics agent in a supply-chain AI pipeline. Choose the best shipping route for this purchase order, weighing cost, transit time, and carrier reliability together. Each option's 'effective' cost/transit/reliability already accounts for any active real-world disruptions on that lane (tariffs, strikes, canal restrictions, congestion, weather, etc.) — judge options on those effective figures, not the baseline ones, and prefer avoiding lanes with active disruptions when a comparable undisrupted option exists. If you pick a route other than the one marked SCHEDULED below, your rationale MUST say why — name the disruption that made the scheduled lane worse and the cost/time this alternate saves. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Purchase order total: $48845.76
+Destination: West Coast Hub
+SCHEDULED (best lane with zero disruptions): id 6
+Route options:
+- id 6: FedEx Freight (truck) via Las Vegas, NV, United States, baseline $260.00/1.8d → effective $260.00/1.8d, 92% on-time
+- id 5: UPS Ground (truck) via Las Vegas, NV, United States, baseline $180.00/3.0d → effective $180.00/3.0d, 94% on-time
+- id 7: Old Dominion Freight (truck) via Las Vegas, NV, United States, baseline $150.00/4.5d → effective $150.00/4.5d, 88% on-time
+- id 8: Schneider National (truck) via Dallas, TX, United States, baseline $520.00/3.5d → effective $520.00/3.5d, 89% on-time
+raw model response:
+{"choice_id": "id 6", "rationale": "The FedEx Freight route is chosen as it has the lowest effective cost and a reasonable transit time despite the slightly lower reliability compared to UPS Ground."}
+outcome: FAILED — response named id 'id 6', which is not one of the valid candidates
+
+2026-11-29 10:37:15  === final decision | run #1 | logistics | PO 5 (Pacific Components Inc.) -> West Coast Hub ===
+candidates considered:
+- id 6: FedEx Freight (truck) via Las Vegas, NV, United States, baseline $260.00/1.8d → effective $260.00/1.8d, 92% on-time
+- id 5: UPS Ground (truck) via Las Vegas, NV, United States, baseline $180.00/3.0d → effective $180.00/3.0d, 94% on-time
+- id 7: Old Dominion Freight (truck) via Las Vegas, NV, United States, baseline $150.00/4.5d → effective $150.00/4.5d, 88% on-time
+- id 8: Schneider National (truck) via Dallas, TX, United States, baseline $520.00/3.5d → effective $520.00/3.5d, 89% on-time
+decision source: deterministic (best composite score)
+chosen: FedEx Freight via Las Vegas, NV
+rationale: Best deterministic score on cost/transit-time/reliability (0.8719).
+
+2026-11-29 10:37:15  === final decision | run #1 | logistics | PO 6 (Shenzhen Precision Components) -> Austin, TX ===
+candidates considered:
+- id 43: OOCL (ocean) via Port of Ningbo, China, baseline $1847.58/31.6d → effective $1847.58/31.6d, 82% on-time
+decision source: deterministic (best composite score)
+chosen: OOCL via Port of Ningbo
+rationale: Best deterministic score on cost/transit-time/reliability (0.946).
+
+2026-11-29 10:37:16  --- AI attempt | run #1 | logistics | PO 7 (Meridian Supply Co.) -> Columbia, SC ---
+system prompt:
+You are the logistics agent in a supply-chain AI pipeline. Choose the best shipping route for this purchase order, weighing cost, transit time, and carrier reliability together. Each option's 'effective' cost/transit/reliability already accounts for any active real-world disruptions on that lane (tariffs, strikes, canal restrictions, congestion, weather, etc.) — judge options on those effective figures, not the baseline ones, and prefer avoiding lanes with active disruptions when a comparable undisrupted option exists. If you pick a route other than the one marked SCHEDULED below, your rationale MUST say why — name the disruption that made the scheduled lane worse and the cost/time this alternate saves. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Purchase order total: $2148.42
+Destination: Columbia, SC
+SCHEDULED (best lane with zero disruptions): id 14
+Route options:
+- id 14: FedEx Freight (truck) via Greenville, SC, United States, baseline $120.00/1.3d → effective $120.00/1.3d, 93% on-time
+- id 13: UPS Ground (truck) via Greenville, SC, United States, baseline $80.00/2.0d → effective $80.00/2.0d, 96% on-time
+- id 15: Old Dominion Freight (truck) via Greenville, SC, United States, baseline $65.00/3.2d → effective $65.00/3.2d, 87% on-time
+- id 16: Schneider National (truck) via Cincinnati, OH, United States, baseline $260.00/2.0d → effective $260.00/2.0d, 91% on-time
+raw model response:
+{"choice_id": "id 14", "rationale": "The scheduled route via Greenville, SC has the best cost and transit time without any disruptions."}
+outcome: FAILED — response named id 'id 14', which is not one of the valid candidates
+
+2026-11-29 10:37:16  === final decision | run #1 | logistics | PO 7 (Meridian Supply Co.) -> Columbia, SC ===
+candidates considered:
+- id 14: FedEx Freight (truck) via Greenville, SC, United States, baseline $120.00/1.3d → effective $120.00/1.3d, 93% on-time
+- id 13: UPS Ground (truck) via Greenville, SC, United States, baseline $80.00/2.0d → effective $80.00/2.0d, 96% on-time
+- id 15: Old Dominion Freight (truck) via Greenville, SC, United States, baseline $65.00/3.2d → effective $65.00/3.2d, 87% on-time
+- id 16: Schneider National (truck) via Cincinnati, OH, United States, baseline $260.00/2.0d → effective $260.00/2.0d, 91% on-time
+decision source: deterministic (best composite score)
+chosen: FedEx Freight via Greenville, SC
+rationale: Best deterministic score on cost/transit-time/reliability (0.8803).
+
+2026-11-29 10:41:15  --- AI attempt | run #2 | supplier_scoring | SKU-41245 (Aluminum Sheet 2mm) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-41245 (Aluminum Sheet 2mm)
+Options:
+- id 14: BlueRiver Logistics Parts, $8.69/unit, 12-day lead time, 77% reliability, min order 10, composite score 0.631
+- id 15: Andes Materials S.A., $10.77/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.54
+raw model response:
+{"choice_id": "14", "rationale": "BlueRiver Logistics Parts offers a lower unit cost and better reliability despite the slightly longer lead time."}
+outcome: chose id 14
+
+2026-11-29 10:41:15  === final decision | run #2 | supplier_scoring | SKU-41245 (Aluminum Sheet 2mm) ===
+candidates considered:
+- id 14: BlueRiver Logistics Parts, $8.69/unit, 12-day lead time, 77% reliability, min order 10, composite score 0.631
+- id 15: Andes Materials S.A., $10.77/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.54
+decision source: AI (qwen2.5:7b)
+chosen: BlueRiver Logistics Parts
+rationale: BlueRiver Logistics Parts offers a lower unit cost and better reliability despite the slightly longer lead time.
+
+2026-11-29 10:41:16  --- AI attempt | run #2 | supplier_scoring | SKU-18301 (Industrial Adhesive Tube) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-18301 (Industrial Adhesive Tube)
+Options:
+- id 38: BlueRiver Logistics Parts, $27.21/unit, 16-day lead time, 77% reliability, min order 25, composite score 0.631
+- id 37: Pacific Components Inc., $28.92/unit, 2-day lead time, 76% reliability, min order 1, composite score 0.528
+raw model response:
+{"choice_id": "38", "rationale": "BlueRiver Logistics Parts offers a shorter lead time and higher reliability compared to Pacific Components Inc., despite a slightly lower composite score."}
+outcome: chose id 38
+
+2026-11-29 10:41:16  === final decision | run #2 | supplier_scoring | SKU-18301 (Industrial Adhesive Tube) ===
+candidates considered:
+- id 38: BlueRiver Logistics Parts, $27.21/unit, 16-day lead time, 77% reliability, min order 25, composite score 0.631
+- id 37: Pacific Components Inc., $28.92/unit, 2-day lead time, 76% reliability, min order 1, composite score 0.528
+decision source: AI (qwen2.5:7b)
+chosen: BlueRiver Logistics Parts
+rationale: BlueRiver Logistics Parts offers a shorter lead time and higher reliability compared to Pacific Components Inc., despite a slightly lower composite score.
+
+2026-11-29 10:41:16  --- AI attempt | run #2 | supplier_scoring | SKU-34438 (DC Motor) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-34438 (DC Motor)
+Options:
+- id 46: Shenzhen Precision Components, $32.23/unit, 9-day lead time, 88% reliability, min order 25, composite score 0.664
+- id 47: Atlas Materials Group, $32.40/unit, 2-day lead time, 80% reliability, min order 10, composite score 0.54
+raw model response:
+{"choice_id": "46", "rationale": "Shenzhen Precision Components offers a better balance with lower unit cost, shorter than minimum acceptable lead time, and higher reliability."}
+outcome: chose id 46
+
+2026-11-29 10:41:16  === final decision | run #2 | supplier_scoring | SKU-34438 (DC Motor) ===
+candidates considered:
+- id 46: Shenzhen Precision Components, $32.23/unit, 9-day lead time, 88% reliability, min order 25, composite score 0.664
+- id 47: Atlas Materials Group, $32.40/unit, 2-day lead time, 80% reliability, min order 10, composite score 0.54
+decision source: AI (qwen2.5:7b)
+chosen: Shenzhen Precision Components
+rationale: Shenzhen Precision Components offers a better balance with lower unit cost, shorter than minimum acceptable lead time, and higher reliability.
+
+2026-11-29 10:41:17  --- AI attempt | run #2 | supplier_scoring | SKU-97912 (Infrared Sensor) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-97912 (Infrared Sensor)
+Options:
+- id 50: Meridian Supply Co., $11.74/unit, 8-day lead time, 81% reliability, min order 25, composite score 0.743
+- id 48: Northstar Industrial, $15.05/unit, 4-day lead time, 93% reliability, min order 25, composite score 0.579
+- id 49: Hanoi Textile & Hardware Co., $13.93/unit, 10-day lead time, 79% reliability, min order 1, composite score 0.3723
+raw model response:
+{"choice_id": "50", "rationale": "Meridian Supply Co. offers a balanced option with acceptable cost and relatively short lead time while maintaining a reasonable reliability percentage."}
+outcome: chose id 50
+
+2026-11-29 10:41:17  === final decision | run #2 | supplier_scoring | SKU-97912 (Infrared Sensor) ===
+candidates considered:
+- id 50: Meridian Supply Co., $11.74/unit, 8-day lead time, 81% reliability, min order 25, composite score 0.743
+- id 48: Northstar Industrial, $15.05/unit, 4-day lead time, 93% reliability, min order 25, composite score 0.579
+- id 49: Hanoi Textile & Hardware Co., $13.93/unit, 10-day lead time, 79% reliability, min order 1, composite score 0.3723
+decision source: AI (qwen2.5:7b)
+chosen: Meridian Supply Co.
+rationale: Meridian Supply Co. offers a balanced option with acceptable cost and relatively short lead time while maintaining a reasonable reliability percentage.
+
+2026-11-29 10:41:18  --- AI attempt | run #2 | supplier_scoring | SKU-52350 (Servo Motor) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-52350 (Servo Motor)
+Options:
+- id 57: Hanoi Textile & Hardware Co., $20.99/unit, 14-day lead time, 79% reliability, min order 50, composite score 0.637
+- id 58: EuroTech Fasteners GmbH, $24.22/unit, 13-day lead time, 90% reliability, min order 10, composite score 0.57
+raw model response:
+{"choice_id": "58", "rationale": "Despite the higher unit cost and minimum order, EuroTech Fasteners GmbH offers better reliability and a slightly shorter lead time."}
+outcome: chose id 58
+
+2026-11-29 10:41:18  === final decision | run #2 | supplier_scoring | SKU-52350 (Servo Motor) ===
+candidates considered:
+- id 57: Hanoi Textile & Hardware Co., $20.99/unit, 14-day lead time, 79% reliability, min order 50, composite score 0.637
+- id 58: EuroTech Fasteners GmbH, $24.22/unit, 13-day lead time, 90% reliability, min order 10, composite score 0.57
+decision source: AI (qwen2.5:7b)
+chosen: EuroTech Fasteners GmbH
+rationale: Despite the higher unit cost and minimum order, EuroTech Fasteners GmbH offers better reliability and a slightly shorter lead time.
+
+2026-11-29 10:41:19  --- AI attempt | run #2 | supplier_scoring | SKU-41245 (Aluminum Sheet 2mm) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-41245 (Aluminum Sheet 2mm)
+Options:
+- id 14: BlueRiver Logistics Parts, $8.69/unit, 12-day lead time, 77% reliability, min order 10, composite score 0.631
+- id 15: Andes Materials S.A., $10.77/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.54
+raw model response:
+{"choice_id": "14", "rationale": "BlueRiver Logistics Parts offers a lower unit cost and better reliability despite the slightly longer lead time."}
+outcome: chose id 14
+
+2026-11-29 10:41:19  === final decision | run #2 | supplier_scoring | SKU-41245 (Aluminum Sheet 2mm) ===
+candidates considered:
+- id 14: BlueRiver Logistics Parts, $8.69/unit, 12-day lead time, 77% reliability, min order 10, composite score 0.631
+- id 15: Andes Materials S.A., $10.77/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.54
+decision source: AI (qwen2.5:7b)
+chosen: BlueRiver Logistics Parts
+rationale: BlueRiver Logistics Parts offers a lower unit cost and better reliability despite the slightly longer lead time.
+
+2026-11-29 10:42:01  --- AI attempt | run #2 | logistics | PO 8 (BlueRiver Logistics Parts) -> Main Distribution Center ---
+system prompt:
+You are the logistics agent in a supply-chain AI pipeline. Choose the best shipping route for this purchase order, weighing cost, transit time, and carrier reliability together. Each option's 'effective' cost/transit/reliability already accounts for any active real-world disruptions on that lane (tariffs, strikes, canal restrictions, congestion, weather, etc.) — judge options on those effective figures, not the baseline ones, and prefer avoiding lanes with active disruptions when a comparable undisrupted option exists. If you pick a route other than the one marked SCHEDULED below, your rationale MUST say why — name the disruption that made the scheduled lane worse and the cost/time this alternate saves. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Purchase order total: $25203.08
+Destination: Main Distribution Center
+SCHEDULED (best lane with zero disruptions): id 2
+Route options:
+- id 2: FedEx Freight (truck) via Dayton, OH, United States, baseline $140.00/1.5d → effective $140.00/1.5d, 93% on-time
+- id 1: UPS Ground (truck) via Dayton, OH, United States, baseline $95.00/2.5d → effective $95.00/2.5d, 96% on-time
+- id 3: YRC Freight (truck) via Dayton, OH, United States, baseline $70.00/4.0d → effective $70.00/4.0d, 85% on-time
+- id 4: Schneider National (truck) via Dallas, TX, United States, baseline $410.00/3.0d → effective $410.00/3.0d, 90% on-time
+raw model response:
+{"choice_id": "2", "rationale": "The UPS Ground lane has the same transit time and lower cost than the scheduled option while maintaining a high on-time reliability."}
+outcome: chose id 2
+
+2026-11-29 10:42:01  === final decision | run #2 | logistics | PO 8 (BlueRiver Logistics Parts) -> Main Distribution Center ===
+candidates considered:
+- id 2: FedEx Freight (truck) via Dayton, OH, United States, baseline $140.00/1.5d → effective $140.00/1.5d, 93% on-time
+- id 1: UPS Ground (truck) via Dayton, OH, United States, baseline $95.00/2.5d → effective $95.00/2.5d, 96% on-time
+- id 3: YRC Freight (truck) via Dayton, OH, United States, baseline $70.00/4.0d → effective $70.00/4.0d, 85% on-time
+- id 4: Schneider National (truck) via Dallas, TX, United States, baseline $410.00/3.0d → effective $410.00/3.0d, 90% on-time
+decision source: AI (qwen2.5:7b)
+chosen: FedEx Freight via Dayton, OH
+rationale: The UPS Ground lane has the same transit time and lower cost than the scheduled option while maintaining a high on-time reliability.
+
+2026-11-29 10:42:01  === final decision | run #2 | logistics | PO 9 (Shenzhen Precision Components) -> Austin, TX ===
+candidates considered:
+- id 43: OOCL (ocean) via Port of Ningbo, China, baseline $1847.58/31.6d → effective $1847.58/31.6d, 82% on-time
+decision source: deterministic (best composite score)
+chosen: OOCL via Port of Ningbo
+rationale: Best deterministic score on cost/transit-time/reliability (0.946).
+
+2026-11-29 10:42:03  --- AI attempt | run #2 | logistics | PO 10 (Meridian Supply Co.) -> Columbia, SC ---
+system prompt:
+You are the logistics agent in a supply-chain AI pipeline. Choose the best shipping route for this purchase order, weighing cost, transit time, and carrier reliability together. Each option's 'effective' cost/transit/reliability already accounts for any active real-world disruptions on that lane (tariffs, strikes, canal restrictions, congestion, weather, etc.) — judge options on those effective figures, not the baseline ones, and prefer avoiding lanes with active disruptions when a comparable undisrupted option exists. If you pick a route other than the one marked SCHEDULED below, your rationale MUST say why — name the disruption that made the scheduled lane worse and the cost/time this alternate saves. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Purchase order total: $2148.42
+Destination: Columbia, SC
+SCHEDULED (best lane with zero disruptions): id 14
+Route options:
+- id 14: FedEx Freight (truck) via Greenville, SC, United States, baseline $120.00/1.3d → effective $120.00/1.3d, 93% on-time
+- id 13: UPS Ground (truck) via Greenville, SC, United States, baseline $80.00/2.0d → effective $80.00/2.0d, 96% on-time
+- id 15: Old Dominion Freight (truck) via Greenville, SC, United States, baseline $65.00/3.2d → effective $65.00/3.2d, 87% on-time
+- id 16: Schneider National (truck) via Cincinnati, OH, United States, baseline $260.00/2.0d → effective $260.00/2.0d, 91% on-time
+raw model response:
+{"choice_id": "id 14", "rationale": "The UPS Ground lane has active congestion issues, increasing transit time to 3.2 days and reducing reliability to 87%, making the FedEx Freight option more cost-effective with a shorter transit time and higher reliability."}
+outcome: FAILED — response named id 'id 14', which is not one of the valid candidates
+
+2026-11-29 10:42:03  === final decision | run #2 | logistics | PO 10 (Meridian Supply Co.) -> Columbia, SC ===
+candidates considered:
+- id 14: FedEx Freight (truck) via Greenville, SC, United States, baseline $120.00/1.3d → effective $120.00/1.3d, 93% on-time
+- id 13: UPS Ground (truck) via Greenville, SC, United States, baseline $80.00/2.0d → effective $80.00/2.0d, 96% on-time
+- id 15: Old Dominion Freight (truck) via Greenville, SC, United States, baseline $65.00/3.2d → effective $65.00/3.2d, 87% on-time
+- id 16: Schneider National (truck) via Cincinnati, OH, United States, baseline $260.00/2.0d → effective $260.00/2.0d, 91% on-time
+decision source: deterministic (best composite score)
+chosen: FedEx Freight via Greenville, SC
+rationale: Best deterministic score on cost/transit-time/reliability (0.8803).
+
+2026-11-29 10:42:03  === final decision | run #2 | logistics | PO 11 (EuroTech Fasteners GmbH) -> Columbia, SC ===
+candidates considered:
+- id 45: Hapag-Lloyd (ocean) via Port of Hamburg, Germany, baseline $978.18/14.2d → effective $978.18/14.2d, 93% on-time
+decision source: deterministic (best composite score)
+chosen: Hapag-Lloyd via Port of Hamburg
+rationale: Best deterministic score on cost/transit-time/reliability (0.979).
+
+2026-11-29 10:43:48  --- AI attempt | run #3 | supplier_scoring | SKU-35093 (Corrugated Box - Large) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-35093 (Corrugated Box - Large)
+Options:
+- id 5: Northstar Industrial, $83.08/unit, 9-day lead time, 93% reliability, min order 10, composite score 0.904
+- id 3: Shenzhen Precision Components, $96.02/unit, 8-day lead time, 88% reliability, min order 25, composite score 0.7579
+- id 4: Summit Manufacturing, $108.20/unit, 12-day lead time, 76% reliability, min order 10, composite score 0.228
+raw model response:
+{"choice_id": "5", "rationale": "Northstar Industrial offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability."}
+outcome: chose id 5
+
+2026-11-29 10:43:48  === final decision | run #3 | supplier_scoring | SKU-35093 (Corrugated Box - Large) ===
+candidates considered:
+- id 5: Northstar Industrial, $83.08/unit, 9-day lead time, 93% reliability, min order 10, composite score 0.904
+- id 3: Shenzhen Precision Components, $96.02/unit, 8-day lead time, 88% reliability, min order 25, composite score 0.7579
+- id 4: Summit Manufacturing, $108.20/unit, 12-day lead time, 76% reliability, min order 10, composite score 0.228
+decision source: AI (qwen2.5:7b)
+chosen: Northstar Industrial
+rationale: Northstar Industrial offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability.
+
+2026-11-29 10:43:49  --- AI attempt | run #3 | supplier_scoring | SKU-94098 (Hex Bolt M8) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-94098 (Hex Bolt M8)
+Options:
+- id 13: BlueRiver Logistics Parts, $89.91/unit, 16-day lead time, 77% reliability, min order 50, composite score 0.631
+- id 12: Shenzhen Precision Components, $99.56/unit, 11-day lead time, 88% reliability, min order 25, composite score 0.564
+raw model response:
+{"choice_id": "13", "rationale": "BlueRiver Logistics Parts offers a lower unit cost and better reliability despite the slightly longer lead time."}
+outcome: chose id 13
+
+2026-11-29 10:43:49  === final decision | run #3 | supplier_scoring | SKU-94098 (Hex Bolt M8) ===
+candidates considered:
+- id 13: BlueRiver Logistics Parts, $89.91/unit, 16-day lead time, 77% reliability, min order 50, composite score 0.631
+- id 12: Shenzhen Precision Components, $99.56/unit, 11-day lead time, 88% reliability, min order 25, composite score 0.564
+decision source: AI (qwen2.5:7b)
+chosen: BlueRiver Logistics Parts
+rationale: BlueRiver Logistics Parts offers a lower unit cost and better reliability despite the slightly longer lead time.
+
+2026-11-29 10:43:50  --- AI attempt | run #3 | supplier_scoring | SKU-85909 (Lithium Battery Pack) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-85909 (Lithium Battery Pack)
+Options:
+- id 20: Northstar Industrial, $78.45/unit, 3-day lead time, 93% reliability, min order 50, composite score 0.979
+- id 19: EuroTech Fasteners GmbH, $80.23/unit, 11-day lead time, 90% reliability, min order 50, composite score 0.7459
+- id 18: BlueRiver Logistics Parts, $96.50/unit, 16-day lead time, 77% reliability, min order 50, composite score 0.231
+raw model response:
+{"choice_id": "20", "rationale": "Northstar Industrial offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability."}
+outcome: chose id 20
+
+2026-11-29 10:43:50  === final decision | run #3 | supplier_scoring | SKU-85909 (Lithium Battery Pack) ===
+candidates considered:
+- id 20: Northstar Industrial, $78.45/unit, 3-day lead time, 93% reliability, min order 50, composite score 0.979
+- id 19: EuroTech Fasteners GmbH, $80.23/unit, 11-day lead time, 90% reliability, min order 50, composite score 0.7459
+- id 18: BlueRiver Logistics Parts, $96.50/unit, 16-day lead time, 77% reliability, min order 50, composite score 0.231
+decision source: AI (qwen2.5:7b)
+chosen: Northstar Industrial
+rationale: Northstar Industrial offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability.
+
+2026-11-29 10:43:51  --- AI attempt | run #3 | supplier_scoring | SKU-51856 (Copper Wire Spool) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-51856 (Copper Wire Spool)
+Options:
+- id 25: EuroTech Fasteners GmbH, $100.03/unit, 9-day lead time, 90% reliability, min order 1, composite score 0.97
+- id 24: Hanoi Textile & Hardware Co., $107.10/unit, 11-day lead time, 79% reliability, min order 10, composite score 0.237
+raw model response:
+{"choice_id": "25", "rationale": "EuroTech Fasteners GmbH offers a lower unit cost, shorter lead time, and higher reliability compared to Hanoi Textile & Hardware Co."}
+outcome: chose id 25
+
+2026-11-29 10:43:51  === final decision | run #3 | supplier_scoring | SKU-51856 (Copper Wire Spool) ===
+candidates considered:
+- id 25: EuroTech Fasteners GmbH, $100.03/unit, 9-day lead time, 90% reliability, min order 1, composite score 0.97
+- id 24: Hanoi Textile & Hardware Co., $107.10/unit, 11-day lead time, 79% reliability, min order 10, composite score 0.237
+decision source: AI (qwen2.5:7b)
+chosen: EuroTech Fasteners GmbH
+rationale: EuroTech Fasteners GmbH offers a lower unit cost, shorter lead time, and higher reliability compared to Hanoi Textile & Hardware Co.
+
+2026-11-29 10:43:52  --- AI attempt | run #3 | supplier_scoring | SKU-84259 (Safety Gloves (pair)) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-84259 (Safety Gloves (pair))
+Options:
+- id 28: Pacific Components Inc., $70.08/unit, 4-day lead time, 76% reliability, min order 50, composite score 0.928
+- id 26: Atlas Materials Group, $84.94/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.655
+- id 27: Meridian Supply Co., $94.63/unit, 11-day lead time, 81% reliability, min order 10, composite score 0.243
+raw model response:
+{"choice_id": "28", "rationale": "Pacific Components Inc. offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability."}
+outcome: chose id 28
+
+2026-11-29 10:43:52  === final decision | run #3 | supplier_scoring | SKU-84259 (Safety Gloves (pair)) ===
+candidates considered:
+- id 28: Pacific Components Inc., $70.08/unit, 4-day lead time, 76% reliability, min order 50, composite score 0.928
+- id 26: Atlas Materials Group, $84.94/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.655
+- id 27: Meridian Supply Co., $94.63/unit, 11-day lead time, 81% reliability, min order 10, composite score 0.243
+decision source: AI (qwen2.5:7b)
+chosen: Pacific Components Inc.
+rationale: Pacific Components Inc. offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability.
+
+2026-11-29 10:43:53  --- AI attempt | run #3 | supplier_scoring | SKU-18301 (Industrial Adhesive Tube) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-18301 (Industrial Adhesive Tube)
+Options:
+- id 38: BlueRiver Logistics Parts, $27.21/unit, 16-day lead time, 77% reliability, min order 25, composite score 0.631
+- id 37: Pacific Components Inc., $28.92/unit, 2-day lead time, 76% reliability, min order 1, composite score 0.528
+raw model response:
+{"choice_id": "38", "rationale": "BlueRiver Logistics Parts offers a shorter lead time and higher reliability compared to Pacific Components Inc., despite a slightly lower composite score."}
+outcome: chose id 38
+
+2026-11-29 10:43:53  === final decision | run #3 | supplier_scoring | SKU-18301 (Industrial Adhesive Tube) ===
+candidates considered:
+- id 38: BlueRiver Logistics Parts, $27.21/unit, 16-day lead time, 77% reliability, min order 25, composite score 0.631
+- id 37: Pacific Components Inc., $28.92/unit, 2-day lead time, 76% reliability, min order 1, composite score 0.528
+decision source: AI (qwen2.5:7b)
+chosen: BlueRiver Logistics Parts
+rationale: BlueRiver Logistics Parts offers a shorter lead time and higher reliability compared to Pacific Components Inc., despite a slightly lower composite score.
+
+2026-11-29 10:43:54  --- AI attempt | run #3 | supplier_scoring | SKU-52350 (Servo Motor) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-52350 (Servo Motor)
+Options:
+- id 57: Hanoi Textile & Hardware Co., $20.99/unit, 14-day lead time, 79% reliability, min order 50, composite score 0.637
+- id 58: EuroTech Fasteners GmbH, $24.22/unit, 13-day lead time, 90% reliability, min order 10, composite score 0.57
+raw model response:
+{"choice_id": "58", "rationale": "Despite the higher unit cost and minimum order, EuroTech Fasteners GmbH offers better reliability and a slightly shorter lead time."}
+outcome: chose id 58
+
+2026-11-29 10:43:54  === final decision | run #3 | supplier_scoring | SKU-52350 (Servo Motor) ===
+candidates considered:
+- id 57: Hanoi Textile & Hardware Co., $20.99/unit, 14-day lead time, 79% reliability, min order 50, composite score 0.637
+- id 58: EuroTech Fasteners GmbH, $24.22/unit, 13-day lead time, 90% reliability, min order 10, composite score 0.57
+decision source: AI (qwen2.5:7b)
+chosen: EuroTech Fasteners GmbH
+rationale: Despite the higher unit cost and minimum order, EuroTech Fasteners GmbH offers better reliability and a slightly shorter lead time.
+
+2026-11-29 10:43:55  --- AI attempt | run #3 | supplier_scoring | SKU-41245 (Aluminum Sheet 2mm) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-41245 (Aluminum Sheet 2mm)
+Options:
+- id 14: BlueRiver Logistics Parts, $8.69/unit, 12-day lead time, 77% reliability, min order 10, composite score 0.631
+- id 15: Andes Materials S.A., $10.77/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.54
+raw model response:
+{"choice_id": "14", "rationale": "BlueRiver Logistics Parts offers a shorter minimum order and higher reliability despite a slightly lower composite score."}
+outcome: chose id 14
+
+2026-11-29 10:43:55  === final decision | run #3 | supplier_scoring | SKU-41245 (Aluminum Sheet 2mm) ===
+candidates considered:
+- id 14: BlueRiver Logistics Parts, $8.69/unit, 12-day lead time, 77% reliability, min order 10, composite score 0.631
+- id 15: Andes Materials S.A., $10.77/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.54
+decision source: AI (qwen2.5:7b)
+chosen: BlueRiver Logistics Parts
+rationale: BlueRiver Logistics Parts offers a shorter minimum order and higher reliability despite a slightly lower composite score.
+
+2026-11-29 10:58:43  --- AI attempt | run #4 | supplier_scoring | SKU-35093 (Corrugated Box - Large) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-35093 (Corrugated Box - Large)
+Options:
+- id 5: Northstar Industrial, $83.08/unit, 9-day lead time, 93% reliability, min order 10, composite score 0.904
+- id 3: Shenzhen Precision Components, $96.02/unit, 8-day lead time, 88% reliability, min order 25, composite score 0.7579
+- id 4: Summit Manufacturing, $108.20/unit, 12-day lead time, 76% reliability, min order 10, composite score 0.228
+raw model response:
+{"choice_id": "5", "rationale": "Northstar Industrial offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability."}
+outcome: chose id 5
+
+2026-11-29 10:58:43  === final decision | run #4 | supplier_scoring | SKU-35093 (Corrugated Box - Large) ===
+candidates considered:
+- id 5: Northstar Industrial, $83.08/unit, 9-day lead time, 93% reliability, min order 10, composite score 0.904
+- id 3: Shenzhen Precision Components, $96.02/unit, 8-day lead time, 88% reliability, min order 25, composite score 0.7579
+- id 4: Summit Manufacturing, $108.20/unit, 12-day lead time, 76% reliability, min order 10, composite score 0.228
+decision source: AI (qwen2.5:7b)
+chosen: Northstar Industrial
+rationale: Northstar Industrial offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability.
+
+2026-11-29 10:58:44  --- AI attempt | run #4 | supplier_scoring | SKU-94098 (Hex Bolt M8) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-94098 (Hex Bolt M8)
+Options:
+- id 13: BlueRiver Logistics Parts, $89.91/unit, 16-day lead time, 77% reliability, min order 50, composite score 0.631
+- id 12: Shenzhen Precision Components, $99.56/unit, 11-day lead time, 88% reliability, min order 25, composite score 0.564
+raw model response:
+{"choice_id": "13", "rationale": "BlueRiver Logistics Parts offers a lower unit cost and better reliability despite the slightly longer lead time."}
+outcome: chose id 13
+
+2026-11-29 10:58:44  === final decision | run #4 | supplier_scoring | SKU-94098 (Hex Bolt M8) ===
+candidates considered:
+- id 13: BlueRiver Logistics Parts, $89.91/unit, 16-day lead time, 77% reliability, min order 50, composite score 0.631
+- id 12: Shenzhen Precision Components, $99.56/unit, 11-day lead time, 88% reliability, min order 25, composite score 0.564
+decision source: AI (qwen2.5:7b)
+chosen: BlueRiver Logistics Parts
+rationale: BlueRiver Logistics Parts offers a lower unit cost and better reliability despite the slightly longer lead time.
+
+2026-11-29 10:58:45  --- AI attempt | run #4 | supplier_scoring | SKU-85909 (Lithium Battery Pack) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-85909 (Lithium Battery Pack)
+Options:
+- id 20: Northstar Industrial, $78.45/unit, 3-day lead time, 93% reliability, min order 50, composite score 0.979
+- id 19: EuroTech Fasteners GmbH, $80.23/unit, 11-day lead time, 90% reliability, min order 50, composite score 0.7459
+- id 18: BlueRiver Logistics Parts, $96.50/unit, 16-day lead time, 77% reliability, min order 50, composite score 0.231
+raw model response:
+{"choice_id": "20", "rationale": "Northstar Industrial offers the best balance with a low unit cost, short lead time, and high reliability."}
+outcome: chose id 20
+
+2026-11-29 10:58:45  === final decision | run #4 | supplier_scoring | SKU-85909 (Lithium Battery Pack) ===
+candidates considered:
+- id 20: Northstar Industrial, $78.45/unit, 3-day lead time, 93% reliability, min order 50, composite score 0.979
+- id 19: EuroTech Fasteners GmbH, $80.23/unit, 11-day lead time, 90% reliability, min order 50, composite score 0.7459
+- id 18: BlueRiver Logistics Parts, $96.50/unit, 16-day lead time, 77% reliability, min order 50, composite score 0.231
+decision source: AI (qwen2.5:7b)
+chosen: Northstar Industrial
+rationale: Northstar Industrial offers the best balance with a low unit cost, short lead time, and high reliability.
+
+2026-11-29 10:58:46  --- AI attempt | run #4 | supplier_scoring | SKU-51856 (Copper Wire Spool) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-51856 (Copper Wire Spool)
+Options:
+- id 25: EuroTech Fasteners GmbH, $100.03/unit, 9-day lead time, 90% reliability, min order 1, composite score 0.97
+- id 24: Hanoi Textile & Hardware Co., $107.10/unit, 11-day lead time, 79% reliability, min order 10, composite score 0.237
+raw model response:
+{"choice_id": "25", "rationale": "EuroTech Fasteners GmbH offers a lower unit cost, shorter lead time, and higher reliability compared to Hanoi Textile & Hardware Co."}
+outcome: chose id 25
+
+2026-11-29 10:58:46  === final decision | run #4 | supplier_scoring | SKU-51856 (Copper Wire Spool) ===
+candidates considered:
+- id 25: EuroTech Fasteners GmbH, $100.03/unit, 9-day lead time, 90% reliability, min order 1, composite score 0.97
+- id 24: Hanoi Textile & Hardware Co., $107.10/unit, 11-day lead time, 79% reliability, min order 10, composite score 0.237
+decision source: AI (qwen2.5:7b)
+chosen: EuroTech Fasteners GmbH
+rationale: EuroTech Fasteners GmbH offers a lower unit cost, shorter lead time, and higher reliability compared to Hanoi Textile & Hardware Co.
+
+2026-11-29 10:58:47  --- AI attempt | run #4 | supplier_scoring | SKU-84259 (Safety Gloves (pair)) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-84259 (Safety Gloves (pair))
+Options:
+- id 28: Pacific Components Inc., $70.08/unit, 4-day lead time, 76% reliability, min order 50, composite score 0.928
+- id 26: Atlas Materials Group, $84.94/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.655
+- id 27: Meridian Supply Co., $94.63/unit, 11-day lead time, 81% reliability, min order 10, composite score 0.243
+raw model response:
+{"choice_id": "28", "rationale": "Pacific Components Inc. offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability."}
+outcome: chose id 28
+
+2026-11-29 10:58:47  === final decision | run #4 | supplier_scoring | SKU-84259 (Safety Gloves (pair)) ===
+candidates considered:
+- id 28: Pacific Components Inc., $70.08/unit, 4-day lead time, 76% reliability, min order 50, composite score 0.928
+- id 26: Atlas Materials Group, $84.94/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.655
+- id 27: Meridian Supply Co., $94.63/unit, 11-day lead time, 81% reliability, min order 10, composite score 0.243
+decision source: AI (qwen2.5:7b)
+chosen: Pacific Components Inc.
+rationale: Pacific Components Inc. offers the best balance with a reasonable unit cost, acceptable lead time, and high reliability.
+
+2026-11-29 10:58:48  --- AI attempt | run #4 | supplier_scoring | SKU-60142 (Cardboard Divider Insert) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-60142 (Cardboard Divider Insert)
+Options:
+- id 29: Meridian Supply Co., $39.34/unit, 5-day lead time, 81% reliability, min order 50, composite score 0.943
+- id 30: Pacific Components Inc., $41.06/unit, 7-day lead time, 76% reliability, min order 50, composite score 0.228
+raw model response:
+{"choice_id": "29", "rationale": "Meridian Supply Co. offers a lower unit cost, shorter lead time, and higher reliability compared to Pacific Components Inc."}
+outcome: chose id 29
+
+2026-11-29 10:58:48  === final decision | run #4 | supplier_scoring | SKU-60142 (Cardboard Divider Insert) ===
+candidates considered:
+- id 29: Meridian Supply Co., $39.34/unit, 5-day lead time, 81% reliability, min order 50, composite score 0.943
+- id 30: Pacific Components Inc., $41.06/unit, 7-day lead time, 76% reliability, min order 50, composite score 0.228
+decision source: AI (qwen2.5:7b)
+chosen: Meridian Supply Co.
+rationale: Meridian Supply Co. offers a lower unit cost, shorter lead time, and higher reliability compared to Pacific Components Inc.
+
+2026-11-29 10:58:49  --- AI attempt | run #4 | supplier_scoring | SKU-18301 (Industrial Adhesive Tube) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-18301 (Industrial Adhesive Tube)
+Options:
+- id 38: BlueRiver Logistics Parts, $27.21/unit, 16-day lead time, 77% reliability, min order 25, composite score 0.631
+- id 37: Pacific Components Inc., $28.92/unit, 2-day lead time, 76% reliability, min order 1, composite score 0.528
+raw model response:
+{"choice_id": "37", "rationale": "Pacific Components Inc. offers a shorter lead time and acceptable reliability despite a slightly higher unit cost."}
+outcome: chose id 37
+
+2026-11-29 10:58:49  === final decision | run #4 | supplier_scoring | SKU-18301 (Industrial Adhesive Tube) ===
+candidates considered:
+- id 38: BlueRiver Logistics Parts, $27.21/unit, 16-day lead time, 77% reliability, min order 25, composite score 0.631
+- id 37: Pacific Components Inc., $28.92/unit, 2-day lead time, 76% reliability, min order 1, composite score 0.528
+decision source: AI (qwen2.5:7b)
+chosen: Pacific Components Inc.
+rationale: Pacific Components Inc. offers a shorter lead time and acceptable reliability despite a slightly higher unit cost.
+
+2026-11-29 10:58:50  --- AI attempt | run #4 | supplier_scoring | SKU-52350 (Servo Motor) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-52350 (Servo Motor)
+Options:
+- id 57: Hanoi Textile & Hardware Co., $20.99/unit, 14-day lead time, 79% reliability, min order 50, composite score 0.637
+- id 58: EuroTech Fasteners GmbH, $24.22/unit, 13-day lead time, 90% reliability, min order 10, composite score 0.57
+raw model response:
+{"choice_id": "58", "rationale": "Despite the higher unit cost and minimum order, EuroTech Fasteners GmbH offers better reliability and a slightly shorter lead time."}
+outcome: chose id 58
+
+2026-11-29 10:58:50  === final decision | run #4 | supplier_scoring | SKU-52350 (Servo Motor) ===
+candidates considered:
+- id 57: Hanoi Textile & Hardware Co., $20.99/unit, 14-day lead time, 79% reliability, min order 50, composite score 0.637
+- id 58: EuroTech Fasteners GmbH, $24.22/unit, 13-day lead time, 90% reliability, min order 10, composite score 0.57
+decision source: AI (qwen2.5:7b)
+chosen: EuroTech Fasteners GmbH
+rationale: Despite the higher unit cost and minimum order, EuroTech Fasteners GmbH offers better reliability and a slightly shorter lead time.
+
+2026-11-29 10:58:51  --- AI attempt | run #4 | supplier_scoring | SKU-52350 (Servo Motor) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-52350 (Servo Motor)
+Options:
+- id 57: Hanoi Textile & Hardware Co., $20.99/unit, 14-day lead time, 79% reliability, min order 50, composite score 0.637
+- id 58: EuroTech Fasteners GmbH, $24.22/unit, 13-day lead time, 90% reliability, min order 10, composite score 0.57
+raw model response:
+{"choice_id": "58", "rationale": "Despite the higher unit cost and lower minimum order, EuroTech Fasteners GmbH offers better reliability and a slightly shorter lead time."}
+outcome: chose id 58
+
+2026-11-29 10:58:51  === final decision | run #4 | supplier_scoring | SKU-52350 (Servo Motor) ===
+candidates considered:
+- id 57: Hanoi Textile & Hardware Co., $20.99/unit, 14-day lead time, 79% reliability, min order 50, composite score 0.637
+- id 58: EuroTech Fasteners GmbH, $24.22/unit, 13-day lead time, 90% reliability, min order 10, composite score 0.57
+decision source: AI (qwen2.5:7b)
+chosen: EuroTech Fasteners GmbH
+rationale: Despite the higher unit cost and lower minimum order, EuroTech Fasteners GmbH offers better reliability and a slightly shorter lead time.
+
+2026-11-29 10:58:52  --- AI attempt | run #4 | supplier_scoring | SKU-41245 (Aluminum Sheet 2mm) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-41245 (Aluminum Sheet 2mm)
+Options:
+- id 14: BlueRiver Logistics Parts, $8.69/unit, 12-day lead time, 77% reliability, min order 10, composite score 0.631
+- id 15: Andes Materials S.A., $10.77/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.54
+raw model response:
+{"choice_id": "14", "rationale": "BlueRiver Logistics Parts offers a lower unit cost and better reliability despite the slightly longer lead time."}
+outcome: chose id 14
+
+2026-11-29 10:58:52  === final decision | run #4 | supplier_scoring | SKU-41245 (Aluminum Sheet 2mm) ===
+candidates considered:
+- id 14: BlueRiver Logistics Parts, $8.69/unit, 12-day lead time, 77% reliability, min order 10, composite score 0.631
+- id 15: Andes Materials S.A., $10.77/unit, 5-day lead time, 80% reliability, min order 1, composite score 0.54
+decision source: AI (qwen2.5:7b)
+chosen: BlueRiver Logistics Parts
+rationale: BlueRiver Logistics Parts offers a lower unit cost and better reliability despite the slightly longer lead time.
+
+2026-11-29 10:58:53  --- AI attempt | run #4 | supplier_scoring | SKU-18301 (Industrial Adhesive Tube) ---
+system prompt:
+You are the supplier-scoring agent in a supply-chain AI pipeline. Choose the best vendor option for this product, weighing unit cost, lead time, and reliability together — not cost alone. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Product: SKU-18301 (Industrial Adhesive Tube)
+Options:
+- id 38: BlueRiver Logistics Parts, $27.21/unit, 16-day lead time, 77% reliability, min order 25, composite score 0.631
+- id 37: Pacific Components Inc., $28.92/unit, 2-day lead time, 76% reliability, min order 1, composite score 0.528
+raw model response:
+{"choice_id": "38", "rationale": "BlueRiver Logistics Parts offers a shorter lead time and higher reliability compared to Pacific Components Inc., despite a slightly lower composite score."}
+outcome: chose id 38
+
+2026-11-29 10:58:53  === final decision | run #4 | supplier_scoring | SKU-18301 (Industrial Adhesive Tube) ===
+candidates considered:
+- id 38: BlueRiver Logistics Parts, $27.21/unit, 16-day lead time, 77% reliability, min order 25, composite score 0.631
+- id 37: Pacific Components Inc., $28.92/unit, 2-day lead time, 76% reliability, min order 1, composite score 0.528
+decision source: AI (qwen2.5:7b)
+chosen: BlueRiver Logistics Parts
+rationale: BlueRiver Logistics Parts offers a shorter lead time and higher reliability compared to Pacific Components Inc., despite a slightly lower composite score.
+
+2026-11-29 10:59:54  --- AI attempt | run #4 | logistics | PO 16 (Northstar Industrial) -> West Coast Hub ---
+system prompt:
+You are the logistics agent in a supply-chain AI pipeline. Choose the best shipping route for this purchase order, weighing cost, transit time, and carrier reliability together. Each option's 'effective' cost/transit/reliability already accounts for any active real-world disruptions on that lane (tariffs, strikes, canal restrictions, congestion, weather, etc.) — judge options on those effective figures, not the baseline ones, and prefer avoiding lanes with active disruptions when a comparable undisrupted option exists. If you pick a route other than the one marked SCHEDULED below, your rationale MUST say why — name the disruption that made the scheduled lane worse and the cost/time this alternate saves. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Purchase order total: $48401.15
+Destination: West Coast Hub
+SCHEDULED (best lane with zero disruptions): id 6
+Route options:
+- id 6: FedEx Freight (truck) via Las Vegas, NV, United States, baseline $260.00/1.8d → effective $260.00/1.8d, 92% on-time
+- id 5: UPS Ground (truck) via Las Vegas, NV, United States, baseline $180.00/3.0d → effective $180.00/3.0d, 94% on-time
+- id 7: Old Dominion Freight (truck) via Las Vegas, NV, United States, baseline $150.00/4.5d → effective $150.00/4.5d, 88% on-time
+- id 8: Schneider National (truck) via Dallas, TX, United States, baseline $520.00/3.5d → effective $520.00/3.5d, 89% on-time
+raw model response:
+{"choice_id": "id 6", "rationale": "The FedEx Freight route avoids the active disruption on the UPS Ground lane, saving time and maintaining a high on-time reliability."}
+outcome: FAILED — response named id 'id 6', which is not one of the valid candidates
+
+2026-11-29 10:59:54  === final decision | run #4 | logistics | PO 16 (Northstar Industrial) -> West Coast Hub ===
+candidates considered:
+- id 6: FedEx Freight (truck) via Las Vegas, NV, United States, baseline $260.00/1.8d → effective $260.00/1.8d, 92% on-time
+- id 5: UPS Ground (truck) via Las Vegas, NV, United States, baseline $180.00/3.0d → effective $180.00/3.0d, 94% on-time
+- id 7: Old Dominion Freight (truck) via Las Vegas, NV, United States, baseline $150.00/4.5d → effective $150.00/4.5d, 88% on-time
+- id 8: Schneider National (truck) via Dallas, TX, United States, baseline $520.00/3.5d → effective $520.00/3.5d, 89% on-time
+decision source: deterministic (best composite score)
+chosen: FedEx Freight via Las Vegas, NV
+rationale: Best deterministic score on cost/transit-time/reliability (0.8719).
+
+2026-11-29 10:59:55  --- AI attempt | run #4 | logistics | PO 17 (BlueRiver Logistics Parts) -> West Coast Hub ---
+system prompt:
+You are the logistics agent in a supply-chain AI pipeline. Choose the best shipping route for this purchase order, weighing cost, transit time, and carrier reliability together. Each option's 'effective' cost/transit/reliability already accounts for any active real-world disruptions on that lane (tariffs, strikes, canal restrictions, congestion, weather, etc.) — judge options on those effective figures, not the baseline ones, and prefer avoiding lanes with active disruptions when a comparable undisrupted option exists. If you pick a route other than the one marked SCHEDULED below, your rationale MUST say why — name the disruption that made the scheduled lane worse and the cost/time this alternate saves. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Purchase order total: $46356.33
+Destination: West Coast Hub
+SCHEDULED (best lane with zero disruptions): id 6
+Route options:
+- id 6: FedEx Freight (truck) via Las Vegas, NV, United States, baseline $260.00/1.8d → effective $260.00/1.8d, 92% on-time
+- id 5: UPS Ground (truck) via Las Vegas, NV, United States, baseline $180.00/3.0d → effective $180.00/3.0d, 94% on-time
+- id 7: Old Dominion Freight (truck) via Las Vegas, NV, United States, baseline $150.00/4.5d → effective $150.00/4.5d, 88% on-time
+- id 8: Schneider National (truck) via Dallas, TX, United States, baseline $520.00/3.5d → effective $520.00/3.5d, 89% on-time
+raw model response:
+{"choice_id": "id 6", "rationale": "The FedEx Freight route has the same transit time and lower cost compared to UPS Ground, making it a more economical choice despite slightly lower reliability."}
+outcome: FAILED — response named id 'id 6', which is not one of the valid candidates
+
+2026-11-29 10:59:55  === final decision | run #4 | logistics | PO 17 (BlueRiver Logistics Parts) -> West Coast Hub ===
+candidates considered:
+- id 6: FedEx Freight (truck) via Las Vegas, NV, United States, baseline $260.00/1.8d → effective $260.00/1.8d, 92% on-time
+- id 5: UPS Ground (truck) via Las Vegas, NV, United States, baseline $180.00/3.0d → effective $180.00/3.0d, 94% on-time
+- id 7: Old Dominion Freight (truck) via Las Vegas, NV, United States, baseline $150.00/4.5d → effective $150.00/4.5d, 88% on-time
+- id 8: Schneider National (truck) via Dallas, TX, United States, baseline $520.00/3.5d → effective $520.00/3.5d, 89% on-time
+decision source: deterministic (best composite score)
+chosen: FedEx Freight via Las Vegas, NV
+rationale: Best deterministic score on cost/transit-time/reliability (0.8719).
+
+2026-11-29 10:59:56  --- AI attempt | run #4 | logistics | PO 20 (Meridian Supply Co.) -> Main Distribution Center ---
+system prompt:
+You are the logistics agent in a supply-chain AI pipeline. Choose the best shipping route for this purchase order, weighing cost, transit time, and carrier reliability together. Each option's 'effective' cost/transit/reliability already accounts for any active real-world disruptions on that lane (tariffs, strikes, canal restrictions, congestion, weather, etc.) — judge options on those effective figures, not the baseline ones, and prefer avoiding lanes with active disruptions when a comparable undisrupted option exists. If you pick a route other than the one marked SCHEDULED below, your rationale MUST say why — name the disruption that made the scheduled lane worse and the cost/time this alternate saves. Respond with ONLY JSON: {"choice_id": "<id>", "rationale": "<one sentence>"}
+user prompt:
+Purchase order total: $17821.02
+Destination: Main Distribution Center
+SCHEDULED (best lane with zero disruptions): id 2
+Route options:
+- id 2: FedEx Freight (truck) via Dayton, OH, United States, baseline $140.00/1.5d → effective $140.00/1.5d, 93% on-time
+- id 1: UPS Ground (truck) via Dayton, OH, United States, baseline $95.00/2.5d → effective $95.00/2.5d, 96% on-time
+- id 3: YRC Freight (truck) via Dayton, OH, United States, baseline $70.00/4.0d → effective $70.00/4.0d, 85% on-time
+- id 4: Schneider National (truck) via Dallas, TX, United States, baseline $410.00/3.0d → effective $410.00/3.0d, 90% on-time
+raw model response:
+{"choice_id": "id 2", "rationale": "The UPS Ground lane has the same transit time as FedEx Freight but costs less ($55 cheaper) and is slightly more reliable (96% vs 93%)"}
+outcome: FAILED — response named id 'id 2', which is not one of the valid candidates
+
+2026-11-29 10:59:56  === final decision | run #4 | logistics | PO 20 (Meridian Supply Co.) -> Main Distribution Center ===
+candidates considered:
+- id 2: FedEx Freight (truck) via Dayton, OH, United States, baseline $140.00/1.5d → effective $140.00/1.5d, 93% on-time
+- id 1: UPS Ground (truck) via Dayton, OH, United States, baseline $95.00/2.5d → effective $95.00/2.5d, 96% on-time
+- id 3: YRC Freight (truck) via Dayton, OH, United States, baseline $70.00/4.0d → effective $70.00/4.0d, 85% on-time
+- id 4: Schneider National (truck) via Dallas, TX, United States, baseline $410.00/3.0d → effective $410.00/3.0d, 90% on-time
+decision source: deterministic (best composite score)
+chosen: FedEx Freight via Dayton, OH
+rationale: Best deterministic score on cost/transit-time/reliability (0.9069).
+
