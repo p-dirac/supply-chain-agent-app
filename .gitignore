@@ -12,6 +12,10 @@ frontend/dist/
 backend/logs/
 frontend/logs/
 
+# pytest (test SQLite db + its own logs, generated on every run)
+backend/tests/_test_data/
+.pytest_cache/
+
 # Env
 .env
 

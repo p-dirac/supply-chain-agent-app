@@ -71,7 +71,7 @@ def create_vendor_product(body: VendorProductCreate, db: Session = Depends(get_d
 
 @router.get("/products/{product_id}/vendor-options", response_model=list[VendorCandidateOut])
 def scored_vendor_options(product_id: int, db: Session = Depends(get_db)):
-    product = db.query(Product).get(product_id)
+    product = db.get(Product, product_id)
     if not product:
         raise HTTPException(404, "Product not found")
     return db_tools.vendor_candidates_for_product(db, product_id)

@@ -40,6 +40,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.time import utcnow
 from app.agents import llm as agent_llm
 from app.models import (
     SimulationClock,
@@ -82,7 +83,7 @@ def start_simulation(db: Session, time_span_years: int) -> SimulationClock:
     clock.month = today.month
     clock.time_span_months = max(1, time_span_years) * 12
     clock.elapsed_months = 0
-    clock.started_at = datetime.utcnow()
+    clock.started_at = utcnow()
     db.commit()
     db.refresh(clock)
     return clock
@@ -190,7 +191,7 @@ def process_shipment_arrivals(db: Session, sim_date: date) -> list[dict]:
         shipment.status = ShipmentStatus.delivered
         shipment.delivered_date = sim_date
 
-        po = db.query(PurchaseOrder).get(shipment.purchase_order_id) if shipment.purchase_order_id else None
+        po = db.get(PurchaseOrder, shipment.purchase_order_id) if shipment.purchase_order_id else None
         warehouse = warehouses_by_name.get(shipment.destination)
         restocked = []
 
@@ -217,7 +218,7 @@ def process_shipment_arrivals(db: Session, sim_date: date) -> list[dict]:
                 restock_amount = round(item.reorder_point * random.uniform(lo, hi))
                 item.qty_on_hand = qty_before + restock_amount
 
-                product = db.query(Product).get(line.product_id)
+                product = db.get(Product, line.product_id)
                 restocked.append(
                     {
                         "inventory_item_id": item.id,

@@ -34,7 +34,7 @@ def create_purchase_order(body: PurchaseOrderCreate, db: Session = Depends(get_d
     db.add(po)
     db.flush()
     for line in body.lines:
-        product = db.query(Product).get(line.product_id)
+        product = db.get(Product, line.product_id)
         unit_cost = line.unit_cost if line.unit_cost is not None else (product.unit_cost if product else 0)
         total += unit_cost * line.qty
         db.add(PurchaseOrderLine(purchase_order_id=po.id, product_id=line.product_id, qty=line.qty, unit_cost=unit_cost))
@@ -46,7 +46,7 @@ def create_purchase_order(body: PurchaseOrderCreate, db: Session = Depends(get_d
 
 @router.patch("/purchase-orders/{po_id}/status", response_model=PurchaseOrderOut)
 def update_po_status(po_id: int, body: POStatusUpdate, db: Session = Depends(get_db)):
-    po = db.query(PurchaseOrder).get(po_id)
+    po = db.get(PurchaseOrder, po_id)
     if not po:
         raise HTTPException(404, "Purchase order not found")
     try:

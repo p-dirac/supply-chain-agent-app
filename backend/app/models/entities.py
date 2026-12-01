@@ -1,5 +1,4 @@
 import enum
-from datetime import datetime, date
 
 from sqlalchemy import (
     Column, String, Integer, Float, DateTime, Date, ForeignKey, Text, Boolean, Enum, JSON, Identity
@@ -7,6 +6,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 
 from app.core.db import Base
+from app.core.time import utcnow
 
 
 class POStatus(str, enum.Enum):
@@ -96,7 +96,7 @@ class Vendor(Base):
     contact_email = Column(String(200))
     lead_time_days = Column(Integer, default=7)
     reliability_score = Column(Float, default=0.9)  # 0-1, on-time delivery rate
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
     # Null = domestic (US). Set for an overseas vendor so the logistics
     # agent ships its POs on international lanes out of this region/country
@@ -169,7 +169,7 @@ class InventoryItem(Base):
     qty_reserved = Column(Integer, default=0)
     reorder_point = Column(Integer, default=20)
     reorder_qty = Column(Integer, default=100)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
 
     product = relationship("Product", back_populates="inventory_items")
     warehouse = relationship("Warehouse", back_populates="inventory_items")
@@ -215,7 +215,7 @@ class DemandForecast(Base):
     method = Column(String(100), default="moving_average")
     rationale = Column(Text)
     agent_run_id = Column(Integer, ForeignKey("agent_runs.id"))
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
     product = relationship("Product", back_populates="forecasts")
 
@@ -239,8 +239,8 @@ class PurchaseOrder(Base):
     created_by = Column(String(50), default="procurement_agent")
     agent_run_id = Column(Integer, ForeignKey("agent_runs.id"))
     notes = Column(Text)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
 
     vendor = relationship("Vendor", back_populates="purchase_orders")
     lines = relationship("PurchaseOrderLine", back_populates="purchase_order", cascade="all, delete-orphan")
@@ -372,9 +372,9 @@ class DisruptionEvent(Base):
     delay_impact_days = Column(Float, default=0.0)  # extra transit days on affected lanes
     reliability_impact = Column(Float, default=0.0)  # subtracted from affected lanes' reliability
     source_note = Column(String(300))  # short attribution/flavor text, not a live feed
-    started_at = Column(DateTime, default=datetime.utcnow)
+    started_at = Column(DateTime, default=utcnow)
     resolved_at = Column(DateTime)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
     route_links = relationship(
         "RouteDisruption", back_populates="disruption", cascade="all, delete-orphan",
@@ -425,8 +425,8 @@ class Shipment(Base):
     ship_date = Column(Date)
     eta = Column(Date)
     delivered_date = Column(Date)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
 
     purchase_order = relationship("PurchaseOrder", back_populates="shipments")
     shipping_route = relationship("ShippingRoute", foreign_keys=[shipping_route_id], back_populates="shipments")
@@ -454,7 +454,7 @@ class AgentRun(Base):
     status = Column(Enum(AgentRunStatus), default=AgentRunStatus.running)
     current_node = Column(String(100))
     summary = Column(Text)
-    started_at = Column(DateTime, default=datetime.utcnow)
+    started_at = Column(DateTime, default=utcnow)
     finished_at = Column(DateTime)
 
     # The simulated calendar date (from the time evolver's Year/Month, see
@@ -490,7 +490,7 @@ class AgentMessage(Base):
     role = Column(String(50), default="agent")  # agent | tool | system
     content = Column(Text, nullable=False)
     extra_data = Column(JSON)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
     run = relationship("AgentRun", back_populates="messages")
 
@@ -508,7 +508,7 @@ class ApprovalRequest(Base):
     status = Column(Enum(ApprovalStatus), default=ApprovalStatus.pending)
     decided_by = Column(String(100))
     decided_at = Column(DateTime)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
     run = relationship("AgentRun", back_populates="approvals")
 
@@ -528,5 +528,5 @@ class SimulationClock(Base):
     month = Column(Integer, nullable=False)  # 1-12
     time_span_months = Column(Integer, nullable=False, default=12)
     elapsed_months = Column(Integer, nullable=False, default=0)
-    started_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    started_at = Column(DateTime, default=utcnow)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)

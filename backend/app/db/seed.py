@@ -12,12 +12,13 @@ the lanes they affect, a couple of open purchase orders, and shipments
 Run with:  python -m app.db.seed
 """
 import random
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from faker import Faker
 from sqlalchemy import text
 
 from app.core.db import Base, engine, SessionLocal
+from app.core.time import utcnow
 from app.db.ocean_routing import compute_ocean_leg_geometry, iter_ocean_runs
 from app.models import (
     Vendor, Product, VendorProduct, Warehouse, InventoryItem, DemandRecord,
@@ -1045,7 +1046,7 @@ def seed():
         db.commit()
 
         # --- Disruption events, linked to the international lanes they affect ---
-        now = datetime.utcnow()
+        now = utcnow()
         for spec in DISRUPTIONS:
             event = DisruptionEvent(
                 category=spec["category"],

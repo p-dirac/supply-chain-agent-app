@@ -247,7 +247,7 @@ def supplier_scoring_node(state: GraphState) -> GraphState:
             # without joining through purchase orders.
             from app.models import AgentRun
             only_assignment = next(iter(assignments.values()))
-            run = db.query(AgentRun).get(run_id)
+            run = db.get(AgentRun, run_id)
             if run:
                 run.vendor_name = only_assignment["vendor_name"]
                 db.commit()
@@ -308,7 +308,7 @@ def procurement_node(state: GraphState) -> GraphState:
 
         drafts = []
         for vendor_id, items in by_vendor.items():
-            vendor = db.query(Vendor).get(vendor_id)
+            vendor = db.get(Vendor, vendor_id)
             # Any currently-active disruption that plausibly raises what this
             # vendor actually charges (tariffs, a trade war, a factory/
             # trucker strike, currency swings, customs fees, a container
@@ -499,7 +499,7 @@ def logistics_node(state: GraphState) -> GraphState:
         approved_pos = [p for p in po_actions if p.get("purchase_order_id") and _po_is_approved(db, p["purchase_order_id"])]
 
         for po_action in approved_pos:
-            warehouse = db.query(Warehouse).get(po_action["destination_warehouse_id"]) if po_action.get("destination_warehouse_id") else None
+            warehouse = db.get(Warehouse, po_action["destination_warehouse_id"]) if po_action.get("destination_warehouse_id") else None
             destination = warehouse.name if warehouse else None
 
             # Ship on lanes that actually originate where this PO's vendor
@@ -509,7 +509,7 @@ def logistics_node(state: GraphState) -> GraphState:
             # what brings the international route catalog — and its
             # disruption-driven rerouting — into real shipment bookings
             # instead of just the read-only Routes page.
-            vendor = db.query(Vendor).get(po_action["vendor_id"]) if po_action.get("vendor_id") else None
+            vendor = db.get(Vendor, po_action["vendor_id"]) if po_action.get("vendor_id") else None
             origin_region = (vendor.origin_region if vendor and vendor.origin_region else "North America")
             candidates = (
                 db_tools.route_candidates_for_destination(db, destination, origin_region=origin_region)
@@ -701,7 +701,7 @@ def _ocean_note(route: dict) -> str:
 
 
 def _po_is_approved(db, po_id: int) -> bool:
-    po = db.query(PurchaseOrder).get(po_id)
+    po = db.get(PurchaseOrder, po_id)
     return bool(po and po.status == POStatus.approved)
 
 

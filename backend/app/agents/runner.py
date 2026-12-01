@@ -1,10 +1,9 @@
-from datetime import datetime
-
 from langgraph.types import Command
 from sqlalchemy.orm import Session
 
 from app.agents.graph import get_graph
 from app.agents import db_tools
+from app.core.time import utcnow
 from app.models import AgentRun, AgentRunStatus
 
 
@@ -39,7 +38,7 @@ def _apply_result(db: Session, run: AgentRun, result: dict, config: dict):
         run.current_node = state.next[0] if state.next else None
     else:
         run.status = AgentRunStatus.completed
-        run.finished_at = datetime.utcnow()
+        run.finished_at = utcnow()
         run.summary = result.get("summary") if isinstance(result, dict) else None
     db.commit()
 
@@ -52,14 +51,14 @@ def start_run(db: Session, run_id: int, goal: str, trigger: str, product_id: int
     config = {"configurable": {"thread_id": str(run_id)}}
     initial_state = {"run_id": run_id, "goal": goal, "trigger": trigger, "target_product_id": product_id}
 
-    run = db.query(AgentRun).get(run_id)
+    run = db.get(AgentRun, run_id)
     try:
         result = graph.invoke(initial_state, config=config)
         _apply_result(db, run, result, config)
     except Exception as exc:  # noqa: BLE001
         run.status = AgentRunStatus.failed
         run.summary = f"Run failed: {exc.__class__.__name__}: {exc}"
-        run.finished_at = datetime.utcnow()
+        run.finished_at = utcnow()
         db.commit()
         raise
 
@@ -72,7 +71,7 @@ def resume_run(db: Session, run_id: int, approval_id: int, decisions: dict[int, 
     graph = get_graph()
     config = {"configurable": {"thread_id": str(run_id)}}
 
-    run = db.query(AgentRun).get(run_id)
+    run = db.get(AgentRun, run_id)
     try:
         result = graph.invoke(
             Command(resume={"decisions": decisions, "decided_by": decided_by, "approval_id": approval_id}),
@@ -82,6 +81,6 @@ def resume_run(db: Session, run_id: int, approval_id: int, decisions: dict[int, 
     except Exception as exc:  # noqa: BLE001
         run.status = AgentRunStatus.failed
         run.summary = f"Run failed on resume: {exc.__class__.__name__}: {exc}"
-        run.finished_at = datetime.utcnow()
+        run.finished_at = utcnow()
         db.commit()
         raise

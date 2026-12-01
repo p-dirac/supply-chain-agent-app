@@ -22,10 +22,10 @@ def list_runs(db: Session = Depends(get_db)):
 
 @router.get("/runs/{run_id}", response_model=AgentRunOut)
 def get_run(run_id: int, db: Session = Depends(get_db)):
-    run = (
-        db.query(AgentRun)
-        .options(joinedload(AgentRun.messages), joinedload(AgentRun.approvals))
-        .get(run_id)
+    run = db.get(
+        AgentRun,
+        run_id,
+        options=[joinedload(AgentRun.messages), joinedload(AgentRun.approvals)],
     )
     if not run:
         raise HTTPException(404, "Run not found")
@@ -34,7 +34,7 @@ def get_run(run_id: int, db: Session = Depends(get_db)):
 
 @router.post("/runs", response_model=AgentRunOut)
 def trigger_run(body: AgentRunCreate, db: Session = Depends(get_db)):
-    target_product = db.query(Product).get(body.product_id) if body.product_id else None
+    target_product = db.get(Product, body.product_id) if body.product_id else None
     if body.product_id and not target_product:
         raise HTTPException(404, "Product not found")
 
@@ -69,7 +69,7 @@ def pending_approvals(db: Session = Depends(get_db)):
 
 @router.post("/approvals/{approval_id}/decision", response_model=AgentRunOut)
 def decide_approval(approval_id: int, body: ApprovalDecision, db: Session = Depends(get_db)):
-    approval = db.query(ApprovalRequest).get(approval_id)
+    approval = db.get(ApprovalRequest, approval_id)
     if not approval:
         raise HTTPException(404, "Approval request not found")
     if approval.status != "pending":
@@ -90,11 +90,15 @@ def decide_approval(approval_id: int, body: ApprovalDecision, db: Session = Depe
     # status and commit *before* kicking that off, so the frontend's poll
     # picks it up and shows something other than a stale "waiting approval"
     # badge while the agents are still working.
-    run = db.query(AgentRun).get(approval.run_id)
+    run = db.get(AgentRun, approval.run_id)
     run.status = AgentRunStatus.running_approval
     db.commit()
 
     runner.resume_run(db, approval.run_id, approval_id, decisions, body.decided_by)
 
-    run = db.query(AgentRun).options(joinedload(AgentRun.messages), joinedload(AgentRun.approvals)).get(approval.run_id)
+    run = db.get(
+        AgentRun,
+        approval.run_id,
+        options=[joinedload(AgentRun.messages), joinedload(AgentRun.approvals)],
+    )
     return run

@@ -25,10 +25,10 @@ def list_disruptions(
 
 @router.get("/{disruption_id}", response_model=DisruptionEventOut)
 def get_disruption(disruption_id: int, db: Session = Depends(get_db)):
-    event = (
-        db.query(DisruptionEvent)
-        .options(joinedload(DisruptionEvent.route_links))
-        .get(disruption_id)
+    event = db.get(
+        DisruptionEvent,
+        disruption_id,
+        options=[joinedload(DisruptionEvent.route_links)],
     )
     if not event:
         raise HTTPException(404, "Disruption not found")

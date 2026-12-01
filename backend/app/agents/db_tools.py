@@ -12,12 +12,13 @@ Nodes pass these candidate sets to the LLM to choose from (see
 unusable. The scoring itself never comes from the model: it's plain
 normalized arithmetic, kept deterministic and auditable on purpose.
 """
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from statistics import mean, pstdev
 
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.time import utcnow
 from app.models import (
     InventoryItem,
     Product,
@@ -203,7 +204,7 @@ def save_forecast(
 
 
 def set_forecast_rationale(db: Session, forecast_id: int, rationale: str):
-    f = db.query(DemandForecast).get(forecast_id)
+    f = db.get(DemandForecast, forecast_id)
     if f:
         f.rationale = rationale
         db.commit()
@@ -358,13 +359,13 @@ def create_draft_purchase_order(db: Session, run_id: int, vendor_id: int, lines:
 
 
 def auto_approve_po(db: Session, po_id: int):
-    po = db.query(PurchaseOrder).get(po_id)
+    po = db.get(PurchaseOrder, po_id)
     po.status = POStatus.approved
     db.commit()
 
 
 def set_po_status(db: Session, po_id: int, status: POStatus):
-    po = db.query(PurchaseOrder).get(po_id)
+    po = db.get(PurchaseOrder, po_id)
     po.status = status
     db.commit()
 
@@ -391,16 +392,16 @@ def resolve_approval(db: Session, approval_id: int, approved: bool, decided_by: 
     attaching the PO id back onto this approval record via
     `attach_po_to_approval`.
     """
-    req = db.query(ApprovalRequest).get(approval_id)
+    req = db.get(ApprovalRequest, approval_id)
     req.status = ApprovalStatus.approved if approved else ApprovalStatus.rejected
     req.decided_by = decided_by
-    req.decided_at = datetime.utcnow()
+    req.decided_at = utcnow()
     db.commit()
     return req
 
 
 def attach_po_to_approval(db: Session, approval_id: int, po_id: int):
-    req = db.query(ApprovalRequest).get(approval_id)
+    req = db.get(ApprovalRequest, approval_id)
     if not req:
         return
     payload = dict(req.payload or {})
@@ -549,12 +550,12 @@ def create_disruption(db: Session, body: dict, route_ids: list[int]) -> Disrupti
 
 
 def set_disruption_status(db: Session, disruption_id: int, status: DisruptionStatus) -> DisruptionEvent | None:
-    event = db.query(DisruptionEvent).get(disruption_id)
+    event = db.get(DisruptionEvent, disruption_id)
     if not event:
         return None
     event.status = status
     if status == DisruptionStatus.resolved and not event.resolved_at:
-        event.resolved_at = datetime.utcnow()
+        event.resolved_at = utcnow()
     db.commit()
     db.refresh(event)
     return event

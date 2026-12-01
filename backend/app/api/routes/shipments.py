@@ -38,7 +38,7 @@ def create_shipment(body: ShipmentCreate, db: Session = Depends(get_db)):
 
 @router.patch("/{shipment_id}/status", response_model=ShipmentOut)
 def update_shipment_status(shipment_id: int, body: ShipmentStatusUpdate, db: Session = Depends(get_db)):
-    shipment = db.query(Shipment).get(shipment_id)
+    shipment = db.get(Shipment, shipment_id)
     if not shipment:
         raise HTTPException(404, "Shipment not found")
     try:
@@ -94,7 +94,7 @@ def scored_routes(destination: str, db: Session = Depends(get_db)):
 
 @router.get("/routes/{route_id}", response_model=ShippingRouteOut)
 def get_route(route_id: int, db: Session = Depends(get_db)):
-    route = db.query(ShippingRoute).options(joinedload(ShippingRoute.legs)).get(route_id)
+    route = db.get(ShippingRoute, route_id, options=[joinedload(ShippingRoute.legs)])
     if not route:
         raise HTTPException(404, "Route not found")
     return route
