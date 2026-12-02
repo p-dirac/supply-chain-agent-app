@@ -39,12 +39,6 @@ sequence:
 3. **Logistics** — flags shipments that are past their ETA.
 4. **Supervisor** — writes a short executive summary of the run.
 
-At every step, the deterministic decision (what to reorder, how much, what's
-late) is computed from the database — the LLM's job is only to narrate
-*why* in plain language for the dashboard timeline, never to do the
-arithmetic or routing. If Ollama is unreachable, the pipeline still
-completes; it just falls back to a plain status message instead of a
-narrated one.
 
 Runs are checkpointed in memory per server process (`MemorySaver`), so a
 run paused for approval can be resumed by a later HTTP request. For a
@@ -139,13 +133,3 @@ Backend settings live in `backend/.env` (copied from `.env.example` by
 4. Check **Inventory**, **Procurement**, and **Shipments** to see the
    resulting state, and **Dashboard** for a rollup.
 
-## Extending it
-
-- **New agent step**: add a node function in `backend/app/agents/nodes.py`
-  and wire it into `backend/app/agents/graph.py`.
-- **New data**: add a SQLAlchemy model in `backend/app/models/entities.py`,
-  export it from `backend/app/models/__init__.py`, and a route + schema
-  as needed.
-- **Scheduling runs**: `POST /api/agents/runs` triggers a run; wire this to
-  Windows Task Scheduler (`schtasks`) with `curl.exe` or a small PowerShell
-  script to run it on a cadence.
