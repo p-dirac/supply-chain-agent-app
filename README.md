@@ -9,6 +9,8 @@ shipments — all against real data in **PostgreSQL**.
 Backend: **FastAPI** (Python). Frontend: **React + Vite**. Target platform:
 **Windows 11**, scripted with **PowerShell**.
 
+For the complete project description and installation procedures, see docs/SupplyChainWorkflowAI.pdf
+
 ## How it works
 
 ```
